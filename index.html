@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta http-equiv="refresh" content="2; url=https://github.com/Sherry2i">
+    <meta http-equiv="refresh" content="10; url=https://github.com/Sherry2i">
     <link rel="canonical" href="https://github.com/Sherry2i">
     <meta name="theme-color" content="#0b1020">
     <meta name="description" content="正在前往 Sherry2i 的 GitHub 主页。">
@@ -41,17 +41,14 @@
         text-align: center;
       }
 
-      .monogram {
-        display: grid;
-        width: 72px;
-        height: 72px;
+      .avatar {
+        display: block;
+        width: 96px;
+        height: 96px;
         margin: 0 auto 24px;
-        place-items: center;
-        border: 1px solid rgb(255 255 255 / 16%);
-        border-radius: 22px;
-        background: linear-gradient(145deg, #8274ff, #5142c7);
-        font-size: 30px;
-        font-weight: 700;
+        border: 3px solid rgb(255 255 255 / 16%);
+        border-radius: 50%;
+        object-fit: cover;
         box-shadow: 0 10px 32px rgb(103 84 232 / 35%);
       }
 
@@ -116,19 +113,33 @@
   </head>
   <body>
     <main>
-      <div class="monogram" aria-hidden="true">S</div>
+      <img class="avatar" src="assets/avatar.jpg" alt="Sherry2i 的头像" width="96" height="96">
       <h1>Sherry2i</h1>
       <p>欢迎来到我的 GitHub 主页，看看我正在做的项目。</p>
       <a href="https://github.com/Sherry2i">
         前往 GitHub 主页
         <span class="arrow" aria-hidden="true">↗</span>
       </a>
-      <span class="note">即将为你自动跳转</span>
+      <span class="note" id="countdown">将在 10 秒后自动跳转</span>
     </main>
     <script>
+      const countdown = document.querySelector("#countdown");
+      let seconds = 10;
+
+      const timer = window.setInterval(() => {
+        seconds -= 1;
+        countdown.textContent = seconds > 0
+          ? `将在 ${seconds} 秒后自动跳转`
+          : "正在前往 GitHub 主页";
+
+        if (seconds <= 0) {
+          window.clearInterval(timer);
+        }
+      }, 1000);
+
       window.setTimeout(() => {
         window.location.replace("https://github.com/Sherry2i");
-      }, 1500);
+      }, 10000);
     </script>
   </body>
 </html>
