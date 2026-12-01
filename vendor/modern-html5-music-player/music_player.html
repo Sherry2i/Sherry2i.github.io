@@ -711,16 +711,20 @@
         }
 
         body.embedded-player #music-player {
-            bottom: 0;
-            left: 0;
-            right: 0;
-            width: 100%;
+            bottom: 14px;
+            left: 14px;
+            right: 14px;
+            width: auto;
+        }
+
+        body.embedded-player #music-player.player-hidden {
+            transform: translateX(calc(-100% + 28px));
         }
 
         body.embedded-player #playlist-modal,
         body.embedded-player #settings-modal,
         body.embedded-player #shortcuts-modal {
-            bottom: 82px;
+            bottom: 96px;
         }
 
         @media (min-width: 768px) {

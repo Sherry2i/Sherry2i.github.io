@@ -99,11 +99,11 @@
       .music-player-frame {
         position: fixed;
         z-index: 1000;
-        right: 10px;
-        bottom: 10px;
-        left: 10px;
-        width: auto;
-        height: 96px;
+        right: 0;
+        bottom: 0;
+        left: 0;
+        width: 100%;
+        height: 108px;
         border: 0;
         background: transparent;
         transition: height 180ms ease;
@@ -116,13 +116,13 @@
       @media (min-width: 900px) {
         .music-player-frame {
           right: auto;
-          bottom: 20px;
-          left: 20px;
-          width: 350px;
+          bottom: 6px;
+          left: 6px;
+          width: 378px;
         }
 
         .music-player-frame.modal-open {
-          width: 400px;
+          width: 428px;
         }
       }
 
