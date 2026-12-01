@@ -822,7 +822,10 @@
     </div>
 
     <script>
-        if (window.self !== window.top) document.body.style.backgroundColor = 'transparent';
+        if (window.self !== window.top) {
+            document.documentElement.style.backgroundColor = '#0b1020';
+            document.body.style.backgroundColor = '#0b1020';
+        }
 
         document.addEventListener('DOMContentLoaded', () => {
 
