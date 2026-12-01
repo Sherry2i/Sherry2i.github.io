@@ -105,6 +105,11 @@
         width: auto;
         height: 75px;
         border: 0;
+        transition: height 180ms ease;
+      }
+
+      .music-player-frame.modal-open {
+        height: min(80vh, 640px);
       }
 
       @media (min-width: 900px) {
@@ -113,6 +118,10 @@
           bottom: 20px;
           left: 20px;
           width: 350px;
+        }
+
+        .music-player-frame.modal-open {
+          width: 400px;
         }
       }
 
@@ -135,8 +144,33 @@
     </main>
     <iframe
       class="music-player-frame"
-      src="https://pekly.github.io/modern-html5-music-player/"
+      src="vendor/modern-html5-music-player/music_player.html"
       title="Modern HTML5 Music Player"
     ></iframe>
+    <script>
+      const playerFrame = document.querySelector(".music-player-frame");
+
+      playerFrame.addEventListener("load", () => {
+        const playerDocument = playerFrame.contentDocument;
+        const modals = playerDocument.querySelectorAll(
+          "#playlist-modal, #settings-modal, #shortcuts-modal"
+        );
+        const resizePlayer = () => {
+          playerFrame.classList.toggle(
+            "modal-open",
+            [...modals].some((modal) => modal.classList.contains("show"))
+          );
+        };
+        const observer = new MutationObserver(resizePlayer);
+
+        modals.forEach((modal) => {
+          observer.observe(modal, {
+            attributes: true,
+            attributeFilter: ["class"]
+          });
+        });
+        resizePlayer();
+      });
+    </script>
   </body>
 </html>
