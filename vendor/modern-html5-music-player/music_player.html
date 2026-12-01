@@ -709,6 +709,27 @@
                  transform: translateX(calc(-100% + 50px));
             }
         }
+
+        body.embedded-player #music-player {
+            bottom: 0;
+            left: 0;
+            right: 0;
+            width: 100%;
+        }
+
+        body.embedded-player #playlist-modal,
+        body.embedded-player #settings-modal,
+        body.embedded-player #shortcuts-modal {
+            bottom: 82px;
+        }
+
+        @media (min-width: 768px) {
+            body.embedded-player #playlist-modal,
+            body.embedded-player #settings-modal,
+            body.embedded-player #shortcuts-modal {
+                bottom: 110%;
+            }
+        }
     </style>
 </head>
 <body>
@@ -824,6 +845,7 @@
 
     <script>
         if (window.self !== window.top) {
+            document.body.classList.add('embedded-player');
             document.documentElement.style.backgroundColor = 'transparent';
             document.body.style.backgroundColor = 'transparent';
         }
