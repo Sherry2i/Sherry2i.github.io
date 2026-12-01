@@ -3,11 +3,10 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta http-equiv="refresh" content="10; url=https://github.com/Sherry2i">
-    <link rel="canonical" href="https://github.com/Sherry2i">
+    <link rel="canonical" href="https://shyi.me/">
     <meta name="theme-color" content="#0b1020">
-    <meta name="description" content="正在前往 Sherry2i 的 GitHub 主页。">
-    <title>Sherry2i — GitHub</title>
+    <meta name="description" content="Sherry2i 的主页与推荐项目。">
+    <title>Sherry2i</title>
     <style>
       :root {
         color-scheme: dark;
@@ -32,7 +31,7 @@
       }
 
       main {
-        width: min(100%, 440px);
+        width: min(100%, 520px);
         padding: 48px 36px 36px;
         border: 1px solid rgb(255 255 255 / 10%);
         border-radius: 24px;
@@ -97,11 +96,45 @@
         font-size: 18px;
       }
 
-      .note {
-        display: block;
-        margin-top: 20px;
-        color: #77819a;
-        font-size: 12px;
+      .project {
+        margin-top: 32px;
+        padding: 24px;
+        border: 1px solid rgb(255 255 255 / 10%);
+        border-radius: 16px;
+        background: rgb(11 16 32 / 55%);
+        text-align: left;
+      }
+
+      .project h2 {
+        margin: 0;
+        font-size: 18px;
+      }
+
+      .project p {
+        margin: 10px 0 18px;
+        font-size: 14px;
+      }
+
+      .project-links {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+      }
+
+      .project-links a {
+        min-height: 40px;
+        padding: 0 14px;
+        border-radius: 10px;
+        font-size: 13px;
+      }
+
+      .project-links .repo-link {
+        background: transparent;
+        color: #f4f6fb;
+      }
+
+      .project-links .repo-link:hover {
+        background: rgb(255 255 255 / 10%);
       }
 
       @media (prefers-reduced-motion: reduce) {
@@ -120,26 +153,20 @@
         前往 GitHub 主页
         <span class="arrow" aria-hidden="true">↗</span>
       </a>
-      <span class="note" id="countdown">将在 10 秒后自动跳转</span>
+      <section class="project" aria-labelledby="project-title">
+        <h2 id="project-title">推荐项目</h2>
+        <p>Modern HTML5 Music Player：一个支持播放列表、可视化效果和多种主题的网页音乐播放器。</p>
+        <div class="project-links">
+          <a href="https://pekly.github.io/modern-html5-music-player/" target="_blank" rel="noopener noreferrer">
+            在线体验
+            <span class="arrow" aria-hidden="true">↗</span>
+          </a>
+          <a class="repo-link" href="https://github.com/Pekly/modern-html5-music-player" target="_blank" rel="noopener noreferrer">
+            查看 GitHub 项目
+            <span class="arrow" aria-hidden="true">↗</span>
+          </a>
+        </div>
+      </section>
     </main>
-    <script>
-      const countdown = document.querySelector("#countdown");
-      let seconds = 10;
-
-      const timer = window.setInterval(() => {
-        seconds -= 1;
-        countdown.textContent = seconds > 0
-          ? `将在 ${seconds} 秒后自动跳转`
-          : "正在前往 GitHub 主页";
-
-        if (seconds <= 0) {
-          window.clearInterval(timer);
-        }
-      }, 1000);
-
-      window.setTimeout(() => {
-        window.location.replace("https://github.com/Sherry2i");
-      }, 10000);
-    </script>
   </body>
 </html>
