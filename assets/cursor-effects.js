@@ -1,4 +1,6 @@
 (() => {
+  if (window.self !== window.top) return;
+
   const finePointer = window.matchMedia("(hover: hover) and (pointer: fine)").matches;
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const root = document.documentElement;
@@ -70,27 +72,31 @@
     const maxY = Math.max(margin, window.innerHeight - height - margin);
     const candidates = [];
     const targetRect = activeTarget?.getBoundingClientRect();
+    const targetFrame = activeTarget?.ownerDocument.defaultView?.frameElement;
+    const frameRect = targetFrame?.getBoundingClientRect();
+    const targetOffsetX = frameRect?.left || 0;
+    const targetOffsetY = frameRect?.top || 0;
 
     if (targetRect?.width && targetRect.height) {
       candidates.push(
         {
-          left: targetRect.right + gap,
-          top: targetRect.top + (targetRect.height - height) / 2,
+          left: targetRect.right + targetOffsetX + gap,
+          top: targetRect.top + targetOffsetY + (targetRect.height - height) / 2,
           origin: "left center"
         },
         {
-          left: targetRect.left - gap - width,
-          top: targetRect.top + (targetRect.height - height) / 2,
+          left: targetRect.left + targetOffsetX - gap - width,
+          top: targetRect.top + targetOffsetY + (targetRect.height - height) / 2,
           origin: "right center"
         },
         {
-          left: targetRect.left + (targetRect.width - width) / 2,
-          top: targetRect.bottom + gap,
+          left: targetRect.left + targetOffsetX + (targetRect.width - width) / 2,
+          top: targetRect.bottom + targetOffsetY + gap,
           origin: "center top"
         },
         {
-          left: targetRect.left + (targetRect.width - width) / 2,
-          top: targetRect.top - gap - height,
+          left: targetRect.left + targetOffsetX + (targetRect.width - width) / 2,
+          top: targetRect.top + targetOffsetY - gap - height,
           origin: "center bottom"
         }
       );
@@ -134,7 +140,7 @@
   };
 
   const findCursorTarget = (node) => {
-    if (!(node instanceof Element)) return null;
+    if (!node || node.nodeType !== Node.ELEMENT_NODE) return null;
     return node.closest(cursorTargetSelector);
   };
 
@@ -157,7 +163,7 @@
     effect.classList.toggle("is-targeted", Boolean(target) && !wasClicked);
     effect.classList.toggle("is-clickable", isClickable || (isInput && !isDisabled));
     effect.classList.toggle("is-input", isInput);
-    effect.classList.toggle("is-tip", isTip && !wasClicked);
+    effect.classList.toggle("is-tip", isTip);
     effect.classList.toggle("is-disabled", isDisabled);
     effect.classList.toggle("is-tooltip-visible", Boolean(tip) && !wasClicked);
 
@@ -170,18 +176,18 @@
     }
   };
 
-  const movePointer = (event) => {
+  const movePointer = (event, target = event.target, offsetX = 0, offsetY = 0) => {
     if (event.pointerType === "touch" && !pointerDown) return;
 
-    pointerX = event.clientX;
-    pointerY = event.clientY;
+    pointerX = event.clientX + offsetX;
+    pointerY = event.clientY + offsetY;
     effect.style.setProperty("--cursor-x", `${pointerX}px`);
     effect.style.setProperty("--cursor-y", `${pointerY}px`);
     effect.classList.add("is-visible", "is-moving");
     effect.classList.remove("is-idle");
     hasPointer = true;
 
-    updateTargetState(findCursorTarget(event.target));
+    updateTargetState(findCursorTarget(target));
 
     if (!animationFrame) {
       if (reducedMotion) {
@@ -234,16 +240,19 @@
     if (nextTarget !== activeTarget) updateTargetState(nextTarget);
   });
 
-  document.addEventListener("pointerdown", (event) => {
+  const handlePointerDown = (event, target = event.target, offsetX = 0, offsetY = 0) => {
     if (event.button !== 0 && event.pointerType !== "touch") return;
+    window.clearTimeout(clickTimer);
+    effect.classList.remove("is-clicked");
     pointerDown = true;
     clickedTarget = null;
-    movePointer(event);
+    movePointer(event, target, offsetX, offsetY);
     effect.classList.add("is-pressed");
-  });
+  };
 
-  document.addEventListener("pointerup", (event) => {
+  const handlePointerUp = (event, target = event.target, offsetX = 0, offsetY = 0) => {
     if (!pointerDown) return;
+    movePointer(event, target, offsetX, offsetY);
     pointerDown = false;
     effect.classList.remove("is-pressed");
     effect.classList.add("is-clicked");
@@ -265,7 +274,10 @@
         effect.classList.remove("is-visible", "is-clicked");
       }, 650);
     }
-  });
+  };
+
+  document.addEventListener("pointerdown", handlePointerDown);
+  document.addEventListener("pointerup", handlePointerUp);
 
   document.addEventListener("pointercancel", () => {
     pointerDown = false;
@@ -296,9 +308,35 @@
   });
 
   document.querySelectorAll("iframe").forEach((frame) => {
-    frame.addEventListener("pointerenter", () => {
-      effect.classList.remove("is-visible", "is-pressed", "is-clicked");
-    });
+    const connectedDocuments = new WeakSet();
+    const connectFrame = () => {
+      const frameDocument = frame.contentDocument;
+      if (!frameDocument || connectedDocuments.has(frameDocument)) return;
+      connectedDocuments.add(frameDocument);
+
+      const forwardEvent = (handler) => (event) => {
+        const bounds = frame.getBoundingClientRect();
+        handler(event, event.target, bounds.left, bounds.top);
+      };
+
+      frameDocument.addEventListener("pointermove", forwardEvent(movePointer), { passive: true });
+      frameDocument.addEventListener("pointerover", (event) => {
+        updateTargetState(findCursorTarget(event.target));
+      });
+      frameDocument.addEventListener("pointerout", (event) => {
+        const nextTarget = findCursorTarget(event.relatedTarget);
+        if (nextTarget !== activeTarget) updateTargetState(nextTarget);
+      });
+      frameDocument.addEventListener("pointerdown", forwardEvent(handlePointerDown));
+      frameDocument.addEventListener("pointerup", forwardEvent(handlePointerUp));
+      frameDocument.addEventListener("pointercancel", () => {
+        pointerDown = false;
+        effect.classList.remove("is-pressed");
+      });
+    };
+
+    frame.addEventListener("load", connectFrame);
+    if (frame.contentDocument?.readyState === "complete") connectFrame();
   });
 
   window.addEventListener("resize", () => {
