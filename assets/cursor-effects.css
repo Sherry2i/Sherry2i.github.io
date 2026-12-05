@@ -67,14 +67,29 @@ html.cursor-effect-enabled * {
   animation: cursor-pulse 2s linear infinite;
 }
 
+.cursor-effect.is-clickable.is-idle .cursor-effect__pulse,
+.cursor-effect.is-clickable.is-targeted .cursor-effect__pulse {
+  animation-duration: 750ms;
+}
+
 .cursor-effect.is-idle .cursor-effect__pulse:nth-child(2),
 .cursor-effect.is-targeted .cursor-effect__pulse:nth-child(2) {
   animation-delay: 660ms;
 }
 
+.cursor-effect.is-clickable.is-idle .cursor-effect__pulse:nth-child(2),
+.cursor-effect.is-clickable.is-targeted .cursor-effect__pulse:nth-child(2) {
+  animation-delay: 250ms;
+}
+
 .cursor-effect.is-idle .cursor-effect__pulse:nth-child(3),
 .cursor-effect.is-targeted .cursor-effect__pulse:nth-child(3) {
   animation-delay: 1320ms;
+}
+
+.cursor-effect.is-clickable.is-idle .cursor-effect__pulse:nth-child(3),
+.cursor-effect.is-clickable.is-targeted .cursor-effect__pulse:nth-child(3) {
+  animation-delay: 500ms;
 }
 
 .cursor-effect.is-moving:not(.is-targeted) .cursor-effect__pulse {
@@ -169,12 +184,17 @@ html.cursor-effect-enabled * {
 }
 
 .cursor-effect.is-pressed .cursor-effect__dot {
-  width: 12px;
-  height: 12px;
+  width: 50px;
+  height: 50px;
   border-radius: 0;
-  background: #fff;
+  background: transparent;
   box-shadow: none;
-  mix-blend-mode: difference;
+  backdrop-filter: invert(100%);
+  transition: width 100ms ease, height 100ms ease, background-color 100ms ease;
+}
+
+.cursor-effect.is-pressed.is-clickable .cursor-effect__dot {
+  background: rgb(52 152 219 / 75%);
 }
 
 .cursor-effect.is-clicked .cursor-effect__ring {
@@ -250,13 +270,5 @@ html.cursor-effect-enabled * {
   .cursor-effect__ring,
   .cursor-effect__tooltip {
     transition: none;
-  }
-
-  .cursor-effect__pulse,
-  .cursor-effect__click-ring,
-  .cursor-effect.is-clicked .cursor-effect__ring,
-  .cursor-effect.is-clicked .cursor-effect__dot {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
   }
 }
