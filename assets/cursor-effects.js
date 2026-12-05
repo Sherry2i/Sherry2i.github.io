@@ -63,24 +63,73 @@
 
   const placeTooltip = () => {
     const margin = 10;
-    const gap = 18;
+    const gap = 24;
     const width = tooltip.offsetWidth;
     const height = tooltip.offsetHeight;
-    const toRight = pointerX < window.innerWidth / 2;
-    const toBottom = pointerY < window.innerHeight / 2;
-    const preferredX = pointerX + (toRight ? gap : -gap - width);
-    const preferredY = pointerY + (toBottom ? gap : -gap - height);
     const maxX = Math.max(margin, window.innerWidth - width - margin);
     const maxY = Math.max(margin, window.innerHeight - height - margin);
-    const left = Math.min(Math.max(preferredX, margin), maxX);
-    const top = Math.min(Math.max(preferredY, margin), maxY);
+    const candidates = [];
+    const targetRect = activeTarget?.getBoundingClientRect();
 
-    tooltip.style.left = `${left}px`;
-    tooltip.style.top = `${top}px`;
-    tooltip.style.transformOrigin = `${toRight ? "left" : "right"} ${toBottom ? "top" : "bottom"}`;
+    if (targetRect?.width && targetRect.height) {
+      candidates.push(
+        {
+          left: targetRect.right + gap,
+          top: targetRect.top + (targetRect.height - height) / 2,
+          origin: "left center"
+        },
+        {
+          left: targetRect.left - gap - width,
+          top: targetRect.top + (targetRect.height - height) / 2,
+          origin: "right center"
+        },
+        {
+          left: targetRect.left + (targetRect.width - width) / 2,
+          top: targetRect.bottom + gap,
+          origin: "center top"
+        },
+        {
+          left: targetRect.left + (targetRect.width - width) / 2,
+          top: targetRect.top - gap - height,
+          origin: "center bottom"
+        }
+      );
+    }
 
-    const endX = Math.max(left, Math.min(pointerX, left + width));
-    const endY = Math.max(top, Math.min(pointerY, top + height));
+    candidates.push(
+      { left: pointerX + gap, top: pointerY - height / 2, origin: "left center" },
+      { left: pointerX - gap - width, top: pointerY - height / 2, origin: "right center" },
+      { left: pointerX - width / 2, top: pointerY + gap, origin: "center top" },
+      { left: pointerX - width / 2, top: pointerY - gap - height, origin: "center bottom" }
+    );
+    const content = document.querySelectorAll(
+      "h1, h2, h3, p, a, button, input, textarea, select, summary, img, [role='button']"
+    );
+    let bestPosition = null;
+
+    candidates.forEach((candidate) => {
+      const left = Math.min(Math.max(candidate.left, margin), maxX);
+      const top = Math.min(Math.max(candidate.top, margin), maxY);
+      let overlapArea = 0;
+
+      content.forEach((element) => {
+        const rect = element.getBoundingClientRect();
+        const overlapWidth = Math.max(0, Math.min(left + width, rect.right) - Math.max(left, rect.left));
+        const overlapHeight = Math.max(0, Math.min(top + height, rect.bottom) - Math.max(top, rect.top));
+        overlapArea += overlapWidth * overlapHeight;
+      });
+
+      if (!bestPosition || overlapArea < bestPosition.overlapArea) {
+        bestPosition = { left, top, origin: candidate.origin, overlapArea };
+      }
+    });
+
+    tooltip.style.left = `${bestPosition.left}px`;
+    tooltip.style.top = `${bestPosition.top}px`;
+    tooltip.style.transformOrigin = bestPosition.origin;
+
+    const endX = Math.max(bestPosition.left, Math.min(pointerX, bestPosition.left + width));
+    const endY = Math.max(bestPosition.top, Math.min(pointerY, bestPosition.top + height));
     setLine(tipLine, pointerX, pointerY, endX, endY);
   };
 

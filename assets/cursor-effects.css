@@ -38,7 +38,6 @@ html.cursor-effect-enabled * {
   transition:
     width 120ms ease,
     height 120ms ease,
-    border-radius 160ms ease,
     background-color 160ms ease;
 }
 
@@ -51,7 +50,6 @@ html.cursor-effect-enabled * {
   border: 2px solid var(--effect-color);
   transition:
     border-color 180ms ease,
-    border-radius 180ms ease,
     width 180ms ease,
     height 180ms ease;
 }
@@ -138,6 +136,13 @@ html.cursor-effect-enabled * {
 .cursor-effect.is-clickable .cursor-effect__dot,
 .cursor-effect.is-clickable .cursor-effect__ring,
 .cursor-effect.is-clickable .cursor-effect__pulse {
+  border-radius: 50%;
+}
+
+.cursor-effect.is-tip .cursor-effect__dot,
+.cursor-effect.is-tip .cursor-effect__ring,
+.cursor-effect.is-tip .cursor-effect__pulse,
+.cursor-effect.is-tip .cursor-effect__click-ring {
   border-radius: 50%;
 }
 
