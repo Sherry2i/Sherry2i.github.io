@@ -22,11 +22,13 @@ html.cursor-effect-enabled * {
 }
 
 .cursor-effect__dot,
-.cursor-effect__ring {
+.cursor-effect__ring,
+.cursor-effect__click-ring {
   position: absolute;
-  top: var(--cursor-y, 0);
-  left: var(--cursor-x, 0);
-  transform: translate(-50%, -50%);
+  top: 0;
+  left: 0;
+  transform: translate3d(-100px, -100px, 0) translate(-50%, -50%);
+  will-change: transform;
 }
 
 .cursor-effect__dot {
@@ -47,17 +49,22 @@ html.cursor-effect-enabled * {
   width: 50px;
   height: 50px;
   place-items: center;
+  transition: width 180ms ease, height 180ms ease;
+}
+
+.cursor-effect__ring-border {
+  position: absolute;
+  inset: 0;
   border: 2px solid var(--effect-color);
-  transition:
-    border-color 180ms ease,
-    width 180ms ease,
-    height 180ms ease;
+  border-radius: inherit;
+  transition: border-color 180ms ease;
 }
 
 .cursor-effect__pulse {
   position: absolute;
   inset: 0;
   border: 1px solid var(--effect-color);
+  border-radius: inherit;
   opacity: 0;
   transform: scale(1);
 }
@@ -101,21 +108,20 @@ html.cursor-effect-enabled * {
 .cursor-effect__tip-line {
   position: absolute;
   z-index: 0;
-  top: var(--cursor-y, 0);
-  left: var(--cursor-x, 0);
+  top: 0;
+  left: 0;
+  width: 1px;
   height: 2px;
   background: var(--effect-color);
   opacity: 0;
-  transform: rotate(var(--line-angle, 0rad));
   transform-origin: left center;
   transition: opacity 100ms linear;
+  will-change: transform, opacity;
 }
 
 .cursor-effect__tip-line {
   z-index: 1;
-  width: 76px;
   background: linear-gradient(90deg, transparent, var(--effect-color));
-  opacity: 0;
 }
 
 .cursor-effect__tooltip {
@@ -125,7 +131,7 @@ html.cursor-effect-enabled * {
   padding: 8px 12px;
   border: 1px solid rgb(244 246 251 / 42%);
   border-radius: 6px;
-  background: rgb(11 16 32 / 92%);
+  background: rgb(11 16 32 / 94%);
   color: #f4f6fb;
   font-size: 13px;
   line-height: 1.5;
@@ -150,23 +156,18 @@ html.cursor-effect-enabled * {
 
 .cursor-effect.is-clickable .cursor-effect__dot,
 .cursor-effect.is-clickable .cursor-effect__ring,
-.cursor-effect.is-clickable .cursor-effect__pulse {
+.cursor-effect.is-clickable .cursor-effect__click-ring {
   border-radius: 50%;
 }
 
 .cursor-effect.is-tip .cursor-effect__dot,
 .cursor-effect.is-tip .cursor-effect__ring,
-.cursor-effect.is-tip .cursor-effect__pulse,
 .cursor-effect.is-tip .cursor-effect__click-ring {
   border-radius: 50%;
 }
 
 .cursor-effect.is-clickable .cursor-effect__dot {
   background: rgb(52 152 219 / 75%);
-}
-
-.cursor-effect.is-clickable .cursor-effect__click-ring {
-  border-radius: 50%;
 }
 
 .cursor-effect.is-input .cursor-effect__dot {
@@ -196,8 +197,8 @@ html.cursor-effect-enabled * {
   background: rgb(52 152 219 / 75%);
 }
 
-.cursor-effect.is-clicked .cursor-effect__ring {
-  animation: cursor-click 300ms ease-out;
+.cursor-effect.is-clicked .cursor-effect__ring-border {
+  animation: cursor-ring-click 300ms ease-out;
 }
 
 .cursor-effect.is-clicked .cursor-effect__dot {
@@ -208,20 +209,23 @@ html.cursor-effect-enabled * {
 }
 
 .cursor-effect__click-ring {
-  position: absolute;
   z-index: 2;
-  top: var(--cursor-y, 0);
-  left: var(--cursor-x, 0);
   width: 14px;
   height: 14px;
-  border: 1px solid var(--effect-color);
   border-radius: 2px;
-  opacity: 0;
-  transform: translate(-50%, -50%) scale(1);
 }
 
-.cursor-effect.is-clicked .cursor-effect__click-ring {
-  animation: cursor-click 300ms ease-out;
+.cursor-effect__click-ring-inner {
+  position: absolute;
+  inset: 0;
+  border: 1px solid var(--effect-color);
+  border-radius: inherit;
+  opacity: 0;
+  transform: scale(1);
+}
+
+.cursor-effect.is-clicked .cursor-effect__click-ring-inner {
+  animation: cursor-ring-click 300ms ease-out;
 }
 
 @keyframes cursor-pulse {
@@ -236,15 +240,15 @@ html.cursor-effect-enabled * {
   }
 }
 
-@keyframes cursor-click {
+@keyframes cursor-ring-click {
   0% {
     opacity: 0.7;
-    transform: translate(-50%, -50%) scale(1);
+    transform: scale(1);
   }
 
   100% {
     opacity: 0;
-    transform: translate(-50%, -50%) scale(3.2);
+    transform: scale(3.2);
   }
 }
 

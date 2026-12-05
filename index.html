@@ -7,153 +7,16 @@
     <meta name="theme-color" content="#0b1020">
     <meta name="description" content="Sherry2i 的个人主页，内嵌网页音乐播放器。">
     <title>Sherry2i</title>
-    <link rel="stylesheet" href="assets/cursor-effects.css?v=8">
-    <script src="assets/cursor-effects.js?v=8" defer></script>
-    <style>
-      :root {
-        color-scheme: dark;
-        --accent: #8b7bff;
-        font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-        background: #0b1020;
-        color: #f4f6fb;
-      }
-
-      * {
-        box-sizing: border-box;
-      }
-
-      body {
-        display: grid;
-        min-height: 100vh;
-        min-height: 100svh;
-        margin: 0;
-        place-items: center;
-        padding: clamp(20px, 4vw, 48px);
-        background:
-          radial-gradient(ellipse at 50% 0%, rgb(91 76 235 / 22%), transparent 48%),
-          radial-gradient(ellipse at 0% 100%, rgb(139 123 255 / 10%), transparent 36%),
-          #0b1020;
-      }
-
-      main {
-        width: min(100%, 520px);
-        padding: clamp(32px, 7vw, 48px) clamp(24px, 6vw, 36px) 36px;
-        border: 1px solid rgb(255 255 255 / 10%);
-        border-radius: 24px;
-        background: linear-gradient(145deg, rgb(20 28 51 / 92%), rgb(15 21 40 / 88%));
-        box-shadow: 0 24px 80px rgb(0 0 0 / 35%), 0 0 1px 1px rgb(139 123 255 / 8%);
-        backdrop-filter: blur(18px);
-        text-align: center;
-      }
-
-      .avatar {
-        display: block;
-        width: 96px;
-        height: 96px;
-        margin: 0 auto 24px;
-        border: 3px solid rgb(255 255 255 / 16%);
-        border-radius: 50%;
-        object-fit: cover;
-        box-shadow: 0 10px 32px rgb(139 123 255 / 32%);
-      }
-
-      h1 {
-        margin: 0;
-        font-size: 25px;
-        letter-spacing: -0.04em;
-      }
-
-      p {
-        margin: 12px 0 28px;
-        color: #a7b0c5;
-        font-size: 15px;
-        line-height: 1.6;
-      }
-
-      a {
-        display: inline-flex;
-        min-height: 48px;
-        align-items: center;
-        justify-content: center;
-        gap: 10px;
-        padding: 0 20px;
-        border: 1px solid rgb(255 255 255 / 16%);
-        border-radius: 12px;
-        background: #f4f6fb;
-        color: #111827;
-        font-size: 15px;
-        font-weight: 650;
-        text-decoration: none;
-        transition: transform 160ms ease, background 160ms ease;
-      }
-
-      a:hover {
-        transform: translateY(-2px);
-        background: #fff;
-      }
-
-      a:focus-visible {
-        outline: 3px solid #a99eff;
-        outline-offset: 4px;
-      }
-
-      .arrow {
-        color: var(--accent);
-        font-size: 18px;
-      }
-
-      .music-player-frame {
-        position: fixed;
-        z-index: 1000;
-        right: 0;
-        bottom: 0;
-        left: 0;
-        width: 100%;
-        height: 108px;
-        border: 0;
-        background: transparent;
-        transition: height 180ms ease;
-      }
-
-      .music-player-frame.modal-open {
-        height: min(80vh, 640px);
-      }
-
-      @media (min-width: 900px) {
-        .music-player-frame {
-          right: auto;
-          bottom: 6px;
-          left: 6px;
-          width: 378px;
-        }
-
-        .music-player-frame.modal-open {
-          width: 428px;
-        }
-      }
-
-      @media (prefers-reduced-motion: reduce) {
-        a {
-          transition: none;
-        }
-      }
-
-      @media (max-width: 480px) {
-        main {
-          border-radius: 20px;
-        }
-
-        p {
-          font-size: 14px;
-        }
-      }
-
-      @media (max-width: 899px) {
-        body {
-          padding-bottom: 132px;
-        }
-      }
-    </style>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="assets/main.css?v=1">
+    <link rel="stylesheet" href="assets/music-player.css?v=1">
+    <link rel="stylesheet" href="assets/cursor-effects.css?v=9">
+    <script src="assets/playlist.js?v=1" defer></script>
+    <script src="assets/music-player.js?v=1" defer></script>
+    <script src="assets/cursor-effects.js?v=9" defer></script>
   </head>
   <body>
     <main>
@@ -161,6 +24,7 @@
       <h1>Sherry2i</h1>
       <p>欢迎来到我的 GitHub 主页，看看我正在做的项目。</p>
       <a
+        class="profile-link"
         href="https://github.com/Sherry2i"
         data-cursor-type="TIP"
         data-cursor-tip="GitHub 主页"
@@ -169,35 +33,6 @@
         <span class="arrow" aria-hidden="true">↗</span>
       </a>
     </main>
-    <iframe
-      class="music-player-frame"
-      src="vendor/modern-html5-music-player/music_player.html?v=3"
-      title="Modern HTML5 Music Player"
-    ></iframe>
-    <script>
-      const playerFrame = document.querySelector(".music-player-frame");
-
-      playerFrame.addEventListener("load", () => {
-        const playerDocument = playerFrame.contentDocument;
-        const modals = playerDocument.querySelectorAll(
-          "#playlist-modal, #settings-modal, #shortcuts-modal"
-        );
-        const resizePlayer = () => {
-          playerFrame.classList.toggle(
-            "modal-open",
-            [...modals].some((modal) => modal.classList.contains("show"))
-          );
-        };
-        const observer = new MutationObserver(resizePlayer);
-
-        modals.forEach((modal) => {
-          observer.observe(modal, {
-            attributes: true,
-            attributeFilter: ["class"]
-          });
-        });
-        resizePlayer();
-      });
-    </script>
+    <div id="music-player-root"></div>
   </body>
 </html>
