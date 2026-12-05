@@ -1,73 +1,247 @@
 (() => {
-  if (!window.matchMedia("(hover: hover) and (pointer: fine)").matches) {
-    return;
-  }
-
+  const finePointer = window.matchMedia("(hover: hover) and (pointer: fine)").matches;
+  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const root = document.documentElement;
   const effect = document.createElement("div");
+  const movementLine = document.createElement("span");
+  const tipLine = document.createElement("span");
+  const dot = document.createElement("span");
+  const ring = document.createElement("span");
+  const clickRing = document.createElement("span");
+  const tooltip = document.createElement("span");
+  const clickableSelector =
+    "a[href], button, input, select, textarea, summary, [role='button'], [tabindex]:not([tabindex='-1'])";
+  const inputSelector =
+    "input:not([type]), input[type='text'], input[type='search'], input[type='email'], input[type='password'], input[type='url'], input[type='tel'], textarea, [contenteditable='true']";
+  const cursorTargetSelector =
+    `[data-cursor-type], [data-cursor-tip], [data-cursor-disabled], ${clickableSelector}, ${inputSelector}`;
+
+  if (finePointer) root.classList.add("cursor-effect-enabled");
+
   effect.className = "cursor-effect";
   effect.setAttribute("aria-hidden", "true");
-  effect.innerHTML = `
-    <span class="cursor-effect__dot"></span>
-    <span class="cursor-effect__ring">
-      <span class="cursor-effect__pulse"></span>
-      <span class="cursor-effect__pulse"></span>
-      <span class="cursor-effect__pulse"></span>
-    </span>
-  `;
+  movementLine.className = "cursor-effect__movement-line";
+  tipLine.className = "cursor-effect__tip-line";
+  dot.className = "cursor-effect__dot";
+  ring.className = "cursor-effect__ring";
+  clickRing.className = "cursor-effect__click-ring";
+  tooltip.className = "cursor-effect__tooltip";
+
+  for (let index = 0; index < 3; index += 1) {
+    const pulse = document.createElement("span");
+    pulse.className = "cursor-effect__pulse";
+    ring.append(pulse);
+  }
+
+  effect.append(movementLine, tipLine, dot, ring, clickRing, tooltip);
   document.body.append(effect);
 
+  let pointerX = window.innerWidth / 2;
+  let pointerY = window.innerHeight / 2;
+  let ringX = pointerX;
+  let ringY = pointerY;
   let animationFrame = 0;
   let idleTimer = 0;
+  let clickTimer = 0;
+  let touchTimer = 0;
+  let activeTarget = null;
+  let clickedTarget = null;
+  let pointerDown = false;
+  let hasPointer = false;
 
-  document.addEventListener("pointermove", (event) => {
-    if (event.pointerType === "touch") return;
+  const setLine = (line, startX, startY, endX, endY) => {
+    const deltaX = endX - startX;
+    const deltaY = endY - startY;
+    const distance = Math.hypot(deltaX, deltaY);
 
-    cancelAnimationFrame(animationFrame);
-    animationFrame = requestAnimationFrame(() => {
-      effect.style.setProperty("--cursor-x", `${event.clientX}px`);
-      effect.style.setProperty("--cursor-y", `${event.clientY}px`);
-      effect.classList.add("is-visible", "is-moving");
-      effect.classList.remove("is-idle");
-    });
+    line.style.left = `${startX}px`;
+    line.style.top = `${startY}px`;
+    line.style.width = `${distance}px`;
+    line.style.setProperty("--line-angle", `${Math.atan2(deltaY, deltaX)}rad`);
+    line.style.opacity = distance > 6 ? "1" : "0";
+  };
+
+  const placeTooltip = () => {
+    const toRight = pointerX < window.innerWidth / 2;
+    const toBottom = pointerY < window.innerHeight / 2;
+    const endX = pointerX + (toRight ? 58 : -58);
+    const endY = pointerY + (toBottom ? 58 : -58);
+
+    tooltip.style.left = `${pointerX + (toRight ? 72 : -72)}px`;
+    tooltip.style.top = `${pointerY + (toBottom ? 72 : -72)}px`;
+    tooltip.style.transformOrigin = `${toRight ? "left" : "right"} ${toBottom ? "top" : "bottom"}`;
+    tooltip.style.transform = `translate(${toRight ? "0" : "-100%"}, ${toBottom ? "0" : "-100%"})`;
+    setLine(tipLine, pointerX, pointerY, endX, endY);
+  };
+
+  const findCursorTarget = (node) => {
+    if (!(node instanceof Element)) return null;
+    return node.closest(cursorTargetSelector);
+  };
+
+  const updateTargetState = (target) => {
+    if (target !== activeTarget) {
+      activeTarget = target;
+      clickedTarget = null;
+    }
+
+    const type = target?.dataset.cursorType?.toUpperCase() || "NORMAL";
+    const isInput = type === "INPUT" || Boolean(target?.matches(inputSelector));
+    const isDisabled = type === "DISABLED"
+      || target?.matches(":disabled, [aria-disabled='true']")
+      || target?.dataset.cursorDisabled === "true";
+    const isTip = type === "TIP";
+    const wasClicked = target && target === clickedTarget;
+    const isClickable = !isDisabled
+      && !isTip
+      && !wasClicked
+      && Boolean(target?.matches(clickableSelector));
+    const tip = target?.dataset.cursorTip || "";
+
+    effect.classList.toggle("is-targeted", Boolean(target) && !wasClicked);
+    effect.classList.toggle("is-clickable", isClickable || (isInput && !isDisabled && !wasClicked));
+    effect.classList.toggle("is-input", isInput);
+    effect.classList.toggle("is-tip", isTip && !wasClicked);
+    effect.classList.toggle("is-disabled", isDisabled);
+    effect.classList.toggle("is-tooltip-visible", Boolean(tip) && !wasClicked);
+
+    if (tip) {
+      tooltip.textContent = tip;
+      placeTooltip();
+    } else {
+      tooltip.textContent = "";
+      tipLine.style.opacity = "0";
+    }
+  };
+
+  const movePointer = (event) => {
+    if (event.pointerType === "touch" && !pointerDown) return;
+
+    pointerX = event.clientX;
+    pointerY = event.clientY;
+    effect.style.setProperty("--cursor-x", `${pointerX}px`);
+    effect.style.setProperty("--cursor-y", `${pointerY}px`);
+    effect.classList.add("is-visible", "is-moving");
+    effect.classList.remove("is-idle");
+    hasPointer = true;
+
+    updateTargetState(findCursorTarget(event.target));
+
+    if (!animationFrame) {
+      if (reducedMotion) {
+        ringX = pointerX;
+        ringY = pointerY;
+      }
+      animationFrame = window.requestAnimationFrame(followPointer);
+    }
 
     window.clearTimeout(idleTimer);
     idleTimer = window.setTimeout(() => {
       effect.classList.remove("is-moving");
       effect.classList.add("is-idle");
     }, 250);
-  }, { passive: true });
+  };
+
+  function followPointer() {
+    const deltaX = pointerX - ringX;
+    const deltaY = pointerY - ringY;
+    const distance = Math.hypot(deltaX, deltaY);
+    const follow = reducedMotion ? 1 : 0.22;
+
+    ringX += deltaX * follow;
+    ringY += deltaY * follow;
+    if (distance < 0.6) {
+      ringX = pointerX;
+      ringY = pointerY;
+    }
+
+    ring.style.left = `${ringX}px`;
+    ring.style.top = `${ringY}px`;
+    setLine(movementLine, pointerX, pointerY, ringX, ringY);
+
+    if (distance >= 0.6) {
+      animationFrame = window.requestAnimationFrame(followPointer);
+    } else {
+      animationFrame = 0;
+    }
+  }
+
+  document.addEventListener("pointermove", movePointer, { passive: true });
+  document.addEventListener("pointerenter", movePointer, { passive: true });
+
+  document.addEventListener("pointerover", (event) => {
+    updateTargetState(findCursorTarget(event.target));
+  });
+
+  document.addEventListener("pointerout", (event) => {
+    const nextTarget = findCursorTarget(event.relatedTarget);
+    if (nextTarget !== activeTarget) updateTargetState(nextTarget);
+  });
 
   document.addEventListener("pointerdown", (event) => {
-    if (event.pointerType !== "touch" && event.button === 0) {
-      effect.classList.add("is-pressed");
+    if (event.button !== 0 && event.pointerType !== "touch") return;
+    pointerDown = true;
+    clickedTarget = null;
+    movePointer(event);
+    effect.classList.add("is-pressed");
+  });
+
+  document.addEventListener("pointerup", (event) => {
+    if (!pointerDown) return;
+    pointerDown = false;
+    effect.classList.remove("is-pressed");
+    effect.classList.add("is-clicked");
+    clickedTarget = activeTarget;
+    updateTargetState(activeTarget);
+
+    window.clearTimeout(clickTimer);
+    clickTimer = window.setTimeout(() => {
+      effect.classList.remove("is-clicked");
+    }, 320);
+
+    if (event.pointerType === "touch") {
+      window.clearTimeout(touchTimer);
+      touchTimer = window.setTimeout(() => {
+        effect.classList.remove("is-visible", "is-clicked");
+      }, 650);
     }
   });
 
-  for (const eventName of ["pointerup", "pointercancel"]) {
-    document.addEventListener(eventName, () => {
-      effect.classList.remove("is-pressed");
-    });
-  }
-
-  document.addEventListener("pointerover", (event) => {
-    const target = event.target instanceof Element ? event.target : null;
-    effect.classList.toggle(
-      "is-interactive",
-      Boolean(target?.closest("a, button, input, textarea, select, summary, [role='button']"))
-    );
+  document.addEventListener("pointercancel", () => {
+    pointerDown = false;
+    effect.classList.remove("is-pressed");
   });
 
   document.documentElement.addEventListener("pointerleave", () => {
-    effect.classList.remove("is-visible", "is-pressed", "is-interactive");
+    hasPointer = false;
+    activeTarget = null;
+    clickedTarget = null;
+    effect.classList.remove(
+      "is-visible",
+      "is-pressed",
+      "is-clicked",
+      "is-targeted",
+      "is-clickable",
+      "is-input",
+      "is-tip",
+      "is-disabled",
+      "is-tooltip-visible"
+    );
   });
 
   window.addEventListener("blur", () => {
-    effect.classList.remove("is-visible", "is-pressed", "is-interactive");
+    hasPointer = false;
+    pointerDown = false;
+    effect.classList.remove("is-visible", "is-pressed");
   });
 
   document.querySelectorAll("iframe").forEach((frame) => {
     frame.addEventListener("pointerenter", () => {
-      effect.classList.remove("is-visible", "is-pressed", "is-interactive");
+      effect.classList.remove("is-visible", "is-pressed", "is-clicked");
     });
+  });
+
+  window.addEventListener("resize", () => {
+    if (hasPointer && activeTarget?.dataset.cursorTip) placeTooltip();
   });
 })();
