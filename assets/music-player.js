@@ -12,7 +12,7 @@
             <div id="player-album-bg"></div>
           </div>
           <div class="album-art-container">
-            <img id="album-art" src="" alt="Album Art">
+            <img id="album-art" src="" alt="Album Art" draggable="false">
             <button id="playlist-btn" type="button" title="Playlist" aria-label="Open Playlist" data-cursor-type="TIP" data-cursor-tip="播放列表">
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 <path d="M9 6h11M9 12h11M9 18h11" />
@@ -49,7 +49,7 @@
           <i class="fas fa-music"></i>
         </button>
         <div id="song-notification-toast" role="alert" aria-live="polite">
-          <img id="toast-album-art" src="" alt="">
+          <img id="toast-album-art" src="" alt="" draggable="false">
           <div style="min-width: 0; flex: 1; overflow: hidden;">
             <div style="font-size: 0.8rem; color: var(--secondary-text);">Now Playing:</div>
             <div id="toast-song-title"></div>
@@ -1047,7 +1047,7 @@
         songEl.innerHTML = `
           ${dragHandleHtml}
           <div class="playlist-album-wrapper">
-            <img src="${song.albumArtUrl || ''}" alt="${song.title} album art">
+            <img src="${song.albumArtUrl || ''}" alt="${song.title} album art" draggable="false">
             ${videoTagHtml}
           </div>
           <div class="playlist-song-info">

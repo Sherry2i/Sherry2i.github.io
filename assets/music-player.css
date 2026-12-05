@@ -24,8 +24,21 @@
   background: transparent;
   color: var(--secondary-text);
   font-family: var(--font-stack);
+  user-select: none;
+  -webkit-user-select: none;
   transition: transform 0.45s var(--ease-out-back);
   will-change: transform;
+}
+
+#music-player input[type="text"],
+#music-player textarea {
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+#music-player img,
+#music-player a {
+  -webkit-user-drag: none;
 }
 
 #music-player,
