@@ -166,11 +166,27 @@
 
         .album-art-container {
             position: relative;
+            display: grid;
+            width: 44px;
+            height: 44px;
+            place-items: center;
             flex-shrink: 0;
             z-index: 1;
+            border-radius: 6px;
+            background: var(--border-color);
+        }
+
+        .album-art-container::before {
+            content: '♪';
+            position: absolute;
+            color: var(--secondary-text);
+            font-size: 1.4rem;
+            pointer-events: none;
         }
 
         #album-art {
+            position: relative;
+            z-index: 1;
             height: 44px;
             width: 44px;
             border-radius: 6px;
@@ -564,7 +580,31 @@
         .playlist-song .queue-icon { opacity: 0; color: var(--secondary-text); font-size: 0.8rem; transition: opacity 0.2s; margin-left: 10px; }
         .playlist-song:hover .queue-icon { opacity: 1; }
         
-        .playlist-song img { 
+        .playlist-album-wrapper {
+            position: relative;
+            display: inline-block;
+            width: 40px;
+            height: 40px;
+            flex-shrink: 0;
+            overflow: hidden;
+            border-radius: 50%;
+            background: var(--border-color);
+        }
+
+        .playlist-album-wrapper::before {
+            content: '♪';
+            position: absolute;
+            inset: 0;
+            display: grid;
+            place-items: center;
+            color: var(--secondary-text);
+            font-size: 1.2rem;
+            pointer-events: none;
+        }
+
+        .playlist-song img {
+            position: relative;
+            z-index: 1;
             width: 40px; 
             height: 40px; 
             border-radius: 50%; 
@@ -584,14 +624,6 @@
             85%, 100% { transform: translateX(var(--overflow-width, -10px)); }
         }
 
-        .playlist-album-wrapper {
-            position: relative;
-            display: inline-block;
-            width: 40px;
-            height: 40px;
-            flex-shrink: 0;
-        }
-        
         .playlist-song-badges { display: flex; align-items: center; flex-shrink: 0; }
         .playlist-song-artist { font-size: 0.9rem; color: var(--secondary-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
@@ -736,6 +768,28 @@
             bottom: 96px;
         }
 
+        @media (max-width: 767px) {
+            body.embedded-player #playlist-modal,
+            body.embedded-player #settings-modal,
+            body.embedded-player #shortcuts-modal {
+                top: 12px;
+                right: 12px;
+                bottom: 96px;
+                left: 12px;
+                width: auto;
+                max-height: none;
+            }
+
+            body.embedded-player .modal-content {
+                height: 100%;
+                min-height: 0;
+            }
+
+            body.embedded-player #playlist-container {
+                min-height: 0;
+            }
+        }
+
         @media (min-width: 768px) {
             body.embedded-player #playlist-modal,
             body.embedded-player #settings-modal,
@@ -867,7 +921,7 @@
 
             const playerConfig = {
                 githubUsername: 'Pekly',
-                promotionEnabled: true,
+                promotionEnabled: false,
                 enableVisualizer: true,
                 enableSpeedControl: true,
                 enableSleepTimer: true,
@@ -1116,9 +1170,13 @@
                 }
                 
                 function setupPromotion() {
+                    if (!playerConfig.promotionEnabled) {
+                        player.dom.promoBanner?.remove();
+                        return;
+                    }
                     if(player.dom.promoLink) player.dom.promoLink.href = `https://github.com/${playerConfig.githubUsername}/modern-html5-music-player`;
                     if (player.dom.promoBanner) {
-                         if (!playerConfig.promotionEnabled || localStorage.getItem('oss_music_player_promo_seen') === 'true') player.dom.promoBanner.classList.add('hidden');
+                         if (localStorage.getItem('oss_music_player_promo_seen') === 'true') player.dom.promoBanner.classList.add('hidden');
                     }
                     if (player.dom.promoCloseBtn) {
                         player.dom.promoCloseBtn.addEventListener('click', () => {
@@ -1356,7 +1414,13 @@
                     }
                     
                     if(player.dom.songArtistEl) player.dom.songArtistEl.textContent = track.artist;
-                    if(player.dom.albumArt) player.dom.albumArt.src = track.albumArtUrl;
+                    if (player.dom.albumArt) {
+                        player.dom.albumArt.style.display = '';
+                        player.dom.albumArt.onerror = () => {
+                            player.dom.albumArt.style.display = 'none';
+                        };
+                        player.dom.albumArt.src = track.albumArtUrl;
+                    }
                     if(player.dom.albumBg) player.dom.albumBg.style.backgroundImage = `url(${track.albumArtUrl})`;
                     if(player.dom.timelineSlider) player.dom.timelineSlider.value = 0;
                     if (player.audio.src !== track.url) player.audio.src = track.url;
@@ -1736,6 +1800,9 @@
                             ${queueIconHtml}
                             ${likeIconHtml}
                         `;
+                        songEl.querySelector('.playlist-album-wrapper img').addEventListener('error', (event) => {
+                            event.currentTarget.remove();
+                        }, { once: true });
                         
                         songEl.addEventListener('click', (e) => {
                             if (e.target.classList.contains('drag-handle')) return;
