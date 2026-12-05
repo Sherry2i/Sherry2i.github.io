@@ -474,12 +474,282 @@
       }
     });
 
+    const embeddedArtCache = new Map();
+    const embeddedArtPromises = new Map();
+    let coverQueueChain = Promise.resolve();
+
+    function getTrackArt(track) {
+      if (!track) return '';
+      return track.albumArtUrl || embeddedArtCache.get(track.url) || '';
+    }
+
+    function parseFlacPictureBlock(data) {
+      if (!data || data.length < 32) return null;
+      const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
+      let offset = 4; // skip picture type
+      const mimeLen = view.getUint32(offset);
+      offset += 4;
+      if (offset + mimeLen + 20 > data.length) return null;
+      const mime = new TextDecoder().decode(data.subarray(offset, offset + mimeLen));
+      offset += mimeLen;
+      const descLen = view.getUint32(offset);
+      offset += 4 + descLen + 16;
+      if (offset + 4 > data.length) return null;
+      const picLen = view.getUint32(offset);
+      offset += 4;
+      if (offset + picLen > data.length) return null;
+      return { mime: mime || 'image/jpeg', bytes: data.subarray(offset, offset + picLen) };
+    }
+
+    function extractFlacPicture(bytes) {
+      let offset = 4;
+      while (offset + 4 <= bytes.length) {
+        const hdr = bytes[offset];
+        const isLast = (hdr & 0x80) !== 0;
+        const type = hdr & 0x7f;
+        const len = (bytes[offset + 1] << 16) | (bytes[offset + 2] << 8) | bytes[offset + 3];
+        offset += 4;
+        if (type === 6 && offset + len <= bytes.length) {
+          return parseFlacPictureBlock(bytes.subarray(offset, offset + len));
+        }
+        offset += len;
+        if (isLast) break;
+      }
+      return null;
+    }
+
+    function findSubarray(haystack, needle) {
+      outer: for (let i = 0; i <= haystack.length - needle.length; i += 1) {
+        for (let j = 0; j < needle.length; j += 1) {
+          if (haystack[i + j] !== needle[j]) continue outer;
+        }
+        return i;
+      }
+      return -1;
+    }
+
+    function extractOggPicture(bytes) {
+      let offset = 0;
+      const chunks = [];
+      let totalLen = 0;
+      while (offset + 27 <= bytes.length) {
+        if (bytes[offset] !== 0x4f || bytes[offset + 1] !== 0x67 || bytes[offset + 2] !== 0x67 || bytes[offset + 3] !== 0x53) {
+          break;
+        }
+        const segs = bytes[offset + 26];
+        if (offset + 27 + segs > bytes.length) break;
+        let payloadLen = 0;
+        for (let i = 0; i < segs; i += 1) payloadLen += bytes[offset + 27 + i];
+        const start = offset + 27 + segs;
+        const slice = bytes.subarray(start, Math.min(bytes.length, start + payloadLen));
+        chunks.push(slice);
+        totalLen += slice.length;
+        if (start + payloadLen > bytes.length) break;
+        offset = start + payloadLen;
+      }
+      const stream = new Uint8Array(totalLen);
+      let pos = 0;
+      chunks.forEach((c) => {
+        stream.set(c, pos);
+        pos += c.length;
+      });
+      const tag = new TextEncoder().encode('METADATA_BLOCK_PICTURE=');
+      const idx = findSubarray(stream, tag);
+      if (idx < 4) return null;
+      const view = new DataView(stream.buffer, stream.byteOffset, stream.byteLength);
+      const fieldLen = view.getUint32(idx - 4, true);
+      if (idx + fieldLen > stream.length) return null;
+      const b64 = new TextDecoder('ascii').decode(stream.subarray(idx + tag.length, idx + fieldLen));
+      const binary = atob(b64);
+      const raw = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i += 1) raw[i] = binary.charCodeAt(i);
+      return parseFlacPictureBlock(raw);
+    }
+
+    function extractId3Picture(bytes) {
+      if (bytes.length < 10) return null;
+      const version = bytes[3];
+      const tagSize =
+        ((bytes[6] & 0x7f) << 21) | ((bytes[7] & 0x7f) << 14) | ((bytes[8] & 0x7f) << 7) | (bytes[9] & 0x7f);
+      const limit = Math.min(bytes.length, 10 + tagSize);
+      let offset = 10;
+      if ((bytes[5] & 0x40) !== 0 && offset + 4 <= limit) {
+        const extSize = new DataView(bytes.buffer, bytes.byteOffset + offset, 4).getUint32(0);
+        offset += extSize;
+      }
+      while (offset + 10 <= limit) {
+        const id = String.fromCharCode(bytes[offset], bytes[offset + 1], bytes[offset + 2], bytes[offset + 3]);
+        if (id === '\0\0\0\0') break;
+        const sizeOffset = offset + 4;
+        const frameSize =
+          version === 4
+            ? ((bytes[sizeOffset] & 0x7f) << 21) |
+              ((bytes[sizeOffset + 1] & 0x7f) << 14) |
+              ((bytes[sizeOffset + 2] & 0x7f) << 7) |
+              (bytes[sizeOffset + 3] & 0x7f)
+            : new DataView(bytes.buffer, bytes.byteOffset + sizeOffset, 4).getUint32(0);
+        offset += 10;
+        if (frameSize <= 0 || offset + frameSize > limit) break;
+        if (id === 'APIC') {
+          const frame = bytes.subarray(offset, offset + frameSize);
+          const encoding = frame[0];
+          let p = 1;
+          while (p < frame.length && frame[p] !== 0) p += 1;
+          const mime = new TextDecoder('ascii').decode(frame.subarray(1, p)) || 'image/jpeg';
+          p += 2; // skip null + picture type
+          if (encoding === 1 || encoding === 2) {
+            while (p + 1 < frame.length && !(frame[p] === 0 && frame[p + 1] === 0)) p += 2;
+            p += 2;
+          } else {
+            while (p < frame.length && frame[p] !== 0) p += 1;
+            p += 1;
+          }
+          if (p < frame.length) return { mime, bytes: frame.subarray(p) };
+        }
+        offset += frameSize;
+      }
+      return null;
+    }
+
+    function extractEmbeddedCoverFromBytes(bytes) {
+      if (bytes.length < 4) return null;
+      if (bytes[0] === 0x66 && bytes[1] === 0x4c && bytes[2] === 0x61 && bytes[3] === 0x43) {
+        return extractFlacPicture(bytes);
+      }
+      if (bytes[0] === 0x4f && bytes[1] === 0x67 && bytes[2] === 0x67 && bytes[3] === 0x53) {
+        return extractOggPicture(bytes);
+      }
+      if (bytes[0] === 0x49 && bytes[1] === 0x44 && bytes[2] === 0x33) {
+        return extractId3Picture(bytes);
+      }
+      return null;
+    }
+
+    function applyResolvedArt(track, artUrl) {
+      if (!artUrl) return;
+      if (player.playlist[player.currentTrack]?.url === track.url) {
+        if (player.dom.albumArt) {
+          player.dom.albumArt.style.display = '';
+          player.dom.albumArt.src = artUrl;
+        }
+        if (player.dom.albumBg) {
+          player.dom.albumBg.style.backgroundImage = `url(${artUrl})`;
+        }
+        updateMediaSession(track);
+      }
+      if (player.dom.playlistContainer) {
+        const songRows = player.dom.playlistContainer.querySelectorAll('.playlist-song');
+        songRows.forEach((row) => {
+          if (row.dataset.trackUrl !== track.url) return;
+          const wrapper = row.querySelector('.playlist-album-wrapper');
+          if (!wrapper) return;
+          let img = wrapper.querySelector('img');
+          if (!img) {
+            img = document.createElement('img');
+            img.alt = `${track.title} album art`;
+            img.draggable = false;
+            wrapper.prepend(img);
+          }
+          img.src = artUrl;
+          if (row.classList.contains('playing') && player.isPlaying) {
+            img.classList.add('spinning');
+          }
+        });
+      }
+    }
+
+    function fetchEmbeddedCoverBytes(url, rangeEnd) {
+      return fetch(url, { headers: { Range: `bytes=0-${rangeEnd}` } }).then((res) =>
+        res.ok ? res.arrayBuffer() : null
+      );
+    }
+
+    function getRequiredCoverRangeEnd(bytes) {
+      if (bytes.length < 10) return 0;
+      const maxRange = 4 * 1024 * 1024;
+      if (bytes[0] === 0x66 && bytes[1] === 0x4c && bytes[2] === 0x61 && bytes[3] === 0x43) {
+        let offset = 4;
+        while (offset + 4 <= bytes.length) {
+          const hdr = bytes[offset];
+          const isLast = (hdr & 0x80) !== 0;
+          const type = hdr & 0x7f;
+          const len = (bytes[offset + 1] << 16) | (bytes[offset + 2] << 8) | bytes[offset + 3];
+          offset += 4;
+          if (type === 6) {
+            const end = offset + len;
+            return end > bytes.length && end <= maxRange ? end - 1 : 0;
+          }
+          offset += len;
+          if (isLast) break;
+        }
+        return 0;
+      }
+      if (bytes[0] === 0x49 && bytes[1] === 0x44 && bytes[2] === 0x33) {
+        const tagSize =
+          ((bytes[6] & 0x7f) << 21) | ((bytes[7] & 0x7f) << 14) | ((bytes[8] & 0x7f) << 7) | (bytes[9] & 0x7f);
+        const end = 10 + tagSize;
+        return end > bytes.length && end <= maxRange ? end - 1 : 0;
+      }
+      if (bytes[0] === 0x4f && bytes[1] === 0x67 && bytes[2] === 0x67 && bytes[3] === 0x53) {
+        const tag = new TextEncoder().encode('METADATA_BLOCK_PICTURE=');
+        const idx = findSubarray(bytes, tag);
+        if (idx >= 4) {
+          const fieldLen = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getUint32(idx - 4, true);
+          const estimatedEnd = idx + Math.ceil(fieldLen * 1.1) + 4096;
+          return estimatedEnd > bytes.length && estimatedEnd <= maxRange ? estimatedEnd - 1 : 0;
+        }
+      }
+      return 0;
+    }
+
+    function resolveEmbeddedCover(track, priority = false) {
+      if (!track || track.albumArtUrl || embeddedArtCache.has(track.url)) {
+        return Promise.resolve(getTrackArt(track));
+      }
+      if (embeddedArtPromises.has(track.url)) {
+        return embeddedArtPromises.get(track.url);
+      }
+
+      const run = () =>
+        fetchEmbeddedCoverBytes(track.url, 131071)
+          .then((buffer) => {
+            if (!buffer) return null;
+            const bytes = new Uint8Array(buffer);
+            const pic = extractEmbeddedCoverFromBytes(bytes);
+            if (pic && pic.bytes.length) return pic;
+            const neededEnd = getRequiredCoverRangeEnd(bytes);
+            if (!neededEnd) return null;
+            return fetchEmbeddedCoverBytes(track.url, neededEnd).then((fullBuf) =>
+              fullBuf ? extractEmbeddedCoverFromBytes(new Uint8Array(fullBuf)) : null
+            );
+          })
+          .then((pic) => {
+            if (!pic || !pic.bytes.length) return '';
+            const objectUrl = URL.createObjectURL(new Blob([pic.bytes], { type: pic.mime }));
+            embeddedArtCache.set(track.url, objectUrl);
+            applyResolvedArt(track, objectUrl);
+            return objectUrl;
+          })
+          .catch(() => '')
+          .finally(() => {
+            embeddedArtPromises.delete(track.url);
+          });
+
+      const promise = priority
+        ? run()
+        : (coverQueueChain = coverQueueChain.then(run, run));
+
+      embeddedArtPromises.set(track.url, promise);
+      return promise;
+    }
+
     function showToast(title, message) {
       if (!player.dom.toast) return;
       clearTimeout(toastTimeout);
       if (player.dom.toastArt) {
-        player.dom.toastArt.src = player.playlist[player.currentTrack]?.albumArtUrl || '';
-        player.dom.toastArt.style.display = message ? 'none' : 'block';
+        const art = getTrackArt(player.playlist[player.currentTrack]);
+        player.dom.toastArt.src = art;
+        player.dom.toastArt.style.display = message || !art ? 'none' : 'block';
       }
       const toastDiv = player.dom.toast.querySelector('div');
       if (toastDiv && toastDiv.firstElementChild) toastDiv.firstElementChild.textContent = title;
@@ -497,9 +767,15 @@
     function showSongToast(track) {
       if (!player.dom.toast || !track) return;
       clearTimeout(toastTimeout);
+      const art = getTrackArt(track);
       if (player.dom.toastArt) {
-        player.dom.toastArt.style.display = 'block';
-        player.dom.toastArt.src = track.albumArtUrl || '';
+        if (art) {
+          player.dom.toastArt.style.display = 'block';
+          player.dom.toastArt.src = art;
+        } else {
+          player.dom.toastArt.style.display = 'none';
+          player.dom.toastArt.removeAttribute('src');
+        }
       }
       const toastDiv = player.dom.toast.querySelector('div');
       if (toastDiv && toastDiv.firstElementChild) toastDiv.firstElementChild.textContent = 'Now Playing:';
@@ -510,11 +786,12 @@
 
     function updateMediaSession(track) {
       if ('mediaSession' in navigator && track) {
+        const art = getTrackArt(track);
         navigator.mediaSession.metadata = new MediaMetadata({
           title: track.title,
           artist: track.artist,
           album: "Sherry2i's Music Player",
-          artwork: track.albumArtUrl ? [{ src: track.albumArtUrl, sizes: '512x512', type: 'image/jpeg' }] : []
+          artwork: art ? [{ src: art, sizes: '512x512', type: 'image/jpeg' }] : []
         });
       }
     }
@@ -583,23 +860,30 @@
 
       if (player.dom.songArtistEl) player.dom.songArtistEl.textContent = trackToLoad.artist;
 
+      const initialArt = getTrackArt(trackToLoad);
       if (player.dom.albumArt) {
-        if (trackToLoad.albumArtUrl) {
+        if (initialArt) {
           player.dom.albumArt.style.display = '';
           player.dom.albumArt.onerror = () => {
             player.dom.albumArt.style.display = 'none';
           };
-          player.dom.albumArt.src = trackToLoad.albumArtUrl;
+          player.dom.albumArt.src = initialArt;
         } else {
           player.dom.albumArt.style.display = 'none';
         }
       }
 
       if (player.dom.albumBg) {
-        player.dom.albumBg.style.backgroundImage = trackToLoad.albumArtUrl ? `url(${trackToLoad.albumArtUrl})` : '';
+        player.dom.albumBg.style.backgroundImage = initialArt ? `url(${initialArt})` : '';
+      }
+
+      if (!initialArt) {
+        resolveEmbeddedCover(trackToLoad, true);
       }
 
       if (player.dom.timelineSlider) player.dom.timelineSlider.value = 0;
+      if (player.dom.currentTimeEl) player.dom.currentTimeEl.textContent = '0:00';
+      if (player.dom.totalDurationEl) player.dom.totalDurationEl.textContent = '0:00';
       if (player.audio.src !== trackToLoad.url) player.audio.src = trackToLoad.url;
 
       player.dom.playerBody?.classList.toggle('is-video', trackToLoad.url.toLowerCase().endsWith('.mp4'));
@@ -973,8 +1257,14 @@
     function togglePlaylistModal() {
       if (isPlaylistToggling || !player.dom.playlistModal) return;
       isPlaylistToggling = true;
+      const isOpening = !player.dom.playlistModal.classList.contains('show');
       player.dom.playlistModal.classList.toggle('show');
       player.dom.settingsModal?.classList.remove('show');
+      if (isOpening) {
+        player.playlist.forEach((song) => {
+          if (!getTrackArt(song)) resolveEmbeddedCover(song);
+        });
+      }
       setTimeout(() => {
         isPlaylistToggling = false;
       }, 260);
@@ -1014,6 +1304,7 @@
         const originalIndex = player.playlist.findIndex((pSong) => pSong.url === song.url);
         const songEl = document.createElement('div');
         songEl.className = 'playlist-song';
+        songEl.dataset.trackUrl = song.url;
         songEl.setAttribute('role', 'button');
         songEl.tabIndex = 0;
         if (originalIndex === player.currentTrack) songEl.classList.add('playing');
@@ -1044,10 +1335,11 @@
             ? ''
             : '<i class="fas fa-grip-vertical drag-handle" title="Drag to reorder"></i>';
 
+        const resolvedArt = getTrackArt(song);
         songEl.innerHTML = `
           ${dragHandleHtml}
           <div class="playlist-album-wrapper">
-            <img src="${song.albumArtUrl || ''}" alt="${song.title} album art" draggable="false">
+            <img src="${resolvedArt}" alt="${song.title} album art" draggable="false">
             ${videoTagHtml}
           </div>
           <div class="playlist-song-info">
@@ -1065,8 +1357,9 @@
         songEl.querySelector('.playlist-song-artist').textContent = song.artist;
 
         const albumImg = songEl.querySelector('.playlist-album-wrapper img');
-        if (!song.albumArtUrl) {
+        if (!resolvedArt) {
           albumImg.remove();
+          resolveEmbeddedCover(song);
         } else {
           albumImg.addEventListener(
             'error',
@@ -1332,6 +1625,98 @@
       }
     }
 
+    function setupPlaylistButtonProximity() {
+      const btn = player.dom.playlistBtn;
+      if (!btn || !window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
+
+      const minOpacity = 0.12;
+      const maxOpacity = 0.58;
+      const maxRadius = 180;
+      let btnCenter = null;
+      let lastOpacity = -1;
+      let pointerX = -9999;
+      let pointerY = -9999;
+      let rafId = 0;
+
+      const invalidateCenter = () => {
+        btnCenter = null;
+      };
+
+      const readCenter = () => {
+        if (player.dom.player.classList.contains('player-hidden')) return null;
+        if (!btnCenter) {
+          const rect = btn.getBoundingClientRect();
+          if (rect.width > 0 && rect.height > 0) {
+            btnCenter = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+          }
+        }
+        return btnCenter;
+      };
+
+      const applyOpacity = (value) => {
+        if (Math.abs(value - lastOpacity) < 0.005) return;
+        lastOpacity = value;
+        btn.style.opacity = value.toFixed(3);
+      };
+
+      const update = () => {
+        rafId = 0;
+        const center = readCenter();
+        if (!center) {
+          applyOpacity(minOpacity);
+          return;
+        }
+        const dist = Math.hypot(pointerX - center.x, pointerY - center.y);
+        const ratio = Math.max(0, 1 - dist / maxRadius);
+        const opacity = minOpacity + (maxOpacity - minOpacity) * (ratio * ratio);
+        applyOpacity(opacity);
+      };
+
+      const scheduleUpdate = () => {
+        if (!rafId) rafId = requestAnimationFrame(update);
+      };
+
+      document.addEventListener(
+        'pointermove',
+        (e) => {
+          if (e.pointerType === 'touch') return;
+          pointerX = e.clientX;
+          pointerY = e.clientY;
+          scheduleUpdate();
+        },
+        { passive: true }
+      );
+
+      document.documentElement.addEventListener('pointerleave', () => {
+        pointerX = -9999;
+        pointerY = -9999;
+        applyOpacity(minOpacity);
+      });
+
+      window.addEventListener('blur', () => {
+        pointerX = -9999;
+        pointerY = -9999;
+        applyOpacity(minOpacity);
+      });
+
+      window.addEventListener('resize', invalidateCenter, { passive: true });
+      player.dom.player.addEventListener('transitionend', (e) => {
+        if (e.target === player.dom.player && e.propertyName === 'transform') {
+          invalidateCenter();
+          scheduleUpdate();
+        }
+      });
+      player.dom.toggleBtn?.addEventListener('click', () => {
+        invalidateCenter();
+        setTimeout(() => {
+          invalidateCenter();
+          scheduleUpdate();
+        }, 460);
+      });
+
+      applyOpacity(minOpacity);
+    }
+
     function initializePlayer() {
       if (playerConfig.enableVisualizer && player.dom.toggleBtn && player.dom.visualizerCanvas) {
         player.dom.toggleBtn.appendChild(player.dom.visualizerCanvas);
@@ -1395,6 +1780,7 @@
 
       setupKeyboardShortcuts();
       setupMediaSession();
+      setupPlaylistButtonProximity();
     }
 
     initializePlayer();
