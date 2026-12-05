@@ -62,15 +62,25 @@
   };
 
   const placeTooltip = () => {
+    const margin = 10;
+    const gap = 18;
+    const width = tooltip.offsetWidth;
+    const height = tooltip.offsetHeight;
     const toRight = pointerX < window.innerWidth / 2;
     const toBottom = pointerY < window.innerHeight / 2;
-    const endX = pointerX + (toRight ? 58 : -58);
-    const endY = pointerY + (toBottom ? 58 : -58);
+    const preferredX = pointerX + (toRight ? gap : -gap - width);
+    const preferredY = pointerY + (toBottom ? gap : -gap - height);
+    const maxX = Math.max(margin, window.innerWidth - width - margin);
+    const maxY = Math.max(margin, window.innerHeight - height - margin);
+    const left = Math.min(Math.max(preferredX, margin), maxX);
+    const top = Math.min(Math.max(preferredY, margin), maxY);
 
-    tooltip.style.left = `${pointerX + (toRight ? 72 : -72)}px`;
-    tooltip.style.top = `${pointerY + (toBottom ? 72 : -72)}px`;
+    tooltip.style.left = `${left}px`;
+    tooltip.style.top = `${top}px`;
     tooltip.style.transformOrigin = `${toRight ? "left" : "right"} ${toBottom ? "top" : "bottom"}`;
-    tooltip.style.transform = `translate(${toRight ? "0" : "-100%"}, ${toBottom ? "0" : "-100%"})`;
+
+    const endX = Math.max(left, Math.min(pointerX, left + width));
+    const endY = Math.max(top, Math.min(pointerY, top + height));
     setLine(tipLine, pointerX, pointerY, endX, endY);
   };
 
@@ -92,14 +102,11 @@
       || target?.dataset.cursorDisabled === "true";
     const isTip = type === "TIP";
     const wasClicked = target && target === clickedTarget;
-    const isClickable = !isDisabled
-      && !isTip
-      && !wasClicked
-      && Boolean(target?.matches(clickableSelector));
+    const isClickable = !isDisabled && Boolean(target?.matches(clickableSelector));
     const tip = target?.dataset.cursorTip || "";
 
     effect.classList.toggle("is-targeted", Boolean(target) && !wasClicked);
-    effect.classList.toggle("is-clickable", isClickable || (isInput && !isDisabled && !wasClicked));
+    effect.classList.toggle("is-clickable", isClickable || (isInput && !isDisabled));
     effect.classList.toggle("is-input", isInput);
     effect.classList.toggle("is-tip", isTip && !wasClicked);
     effect.classList.toggle("is-disabled", isDisabled);
@@ -197,6 +204,10 @@
     window.clearTimeout(clickTimer);
     clickTimer = window.setTimeout(() => {
       effect.classList.remove("is-clicked");
+      if (activeTarget === clickedTarget) {
+        clickedTarget = null;
+        updateTargetState(activeTarget);
+      }
     }, 320);
 
     if (event.pointerType === "touch") {
