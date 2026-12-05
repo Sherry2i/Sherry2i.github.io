@@ -1,4 +1,11 @@
+html.cursor-effect-enabled,
+html.cursor-effect-enabled * {
+  cursor: none !important;
+}
+
 .cursor-effect {
+  --effect-color: rgb(244 246 251 / 68%);
+
   position: fixed;
   z-index: 3000;
   inset: 0;
@@ -6,7 +13,7 @@
   pointer-events: none;
   opacity: 0;
   visibility: hidden;
-  transition: opacity 160ms ease, visibility 160ms ease;
+  transition: opacity 140ms ease, visibility 140ms ease;
 }
 
 .cursor-effect.is-visible {
@@ -23,97 +30,201 @@
 }
 
 .cursor-effect__dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: rgb(244 246 251 / 82%);
-  box-shadow: 0 0 10px rgb(169 158 255 / 55%);
-  transition: transform 120ms ease, background-color 160ms ease;
+  z-index: 2;
+  width: 12px;
+  height: 12px;
+  background: #f3e7e2;
+  box-shadow: 0 0 4px rgb(0 0 0 / 35%);
+  transition:
+    width 120ms ease,
+    height 120ms ease,
+    border-radius 160ms ease,
+    background-color 160ms ease;
 }
 
 .cursor-effect__ring {
+  z-index: 1;
   display: grid;
-  width: 34px;
-  height: 34px;
+  width: 50px;
+  height: 50px;
   place-items: center;
-  border: 1px solid rgb(244 246 251 / 55%);
-  border-radius: 8px;
+  border: 2px solid var(--effect-color);
   transition:
-    width 180ms ease,
-    height 180ms ease,
     border-color 180ms ease,
     border-radius 180ms ease,
-    transform 180ms ease;
+    width 180ms ease,
+    height 180ms ease;
 }
 
 .cursor-effect__pulse {
   position: absolute;
   inset: 0;
-  border: 1px solid rgb(244 246 251 / 50%);
-  border-radius: inherit;
+  border: 1px solid var(--effect-color);
   opacity: 0;
   transform: scale(1);
 }
 
-.cursor-effect.is-idle .cursor-effect__pulse {
-  animation: cursor-pulse 1.6s ease-out infinite;
+.cursor-effect.is-idle .cursor-effect__pulse,
+.cursor-effect.is-targeted .cursor-effect__pulse {
+  animation: cursor-pulse 2s linear infinite;
 }
 
-.cursor-effect.is-idle .cursor-effect__pulse:nth-child(2) {
-  animation-delay: 530ms;
+.cursor-effect.is-idle .cursor-effect__pulse:nth-child(2),
+.cursor-effect.is-targeted .cursor-effect__pulse:nth-child(2) {
+  animation-delay: 660ms;
 }
 
-.cursor-effect.is-idle .cursor-effect__pulse:nth-child(3) {
-  animation-delay: 1060ms;
+.cursor-effect.is-idle .cursor-effect__pulse:nth-child(3),
+.cursor-effect.is-targeted .cursor-effect__pulse:nth-child(3) {
+  animation-delay: 1320ms;
 }
 
-.cursor-effect.is-pressed .cursor-effect__ring {
-  width: 46px;
-  height: 46px;
-  border-color: #a99eff;
+.cursor-effect.is-moving:not(.is-targeted) .cursor-effect__pulse {
+  opacity: 0;
+  animation-play-state: paused;
+}
+
+.cursor-effect__movement-line,
+.cursor-effect__tip-line {
+  position: absolute;
+  z-index: 0;
+  top: var(--cursor-y, 0);
+  left: var(--cursor-x, 0);
+  height: 2px;
+  background: var(--effect-color);
+  opacity: 0;
+  transform: rotate(var(--line-angle, 0rad));
+  transform-origin: left center;
+  transition: opacity 100ms linear;
+}
+
+.cursor-effect__tip-line {
+  z-index: 1;
+  width: 76px;
+  background: linear-gradient(90deg, transparent, var(--effect-color));
+  opacity: 0;
+}
+
+.cursor-effect__tooltip {
+  position: fixed;
+  z-index: 3;
+  max-width: min(36vw, 280px);
+  padding: 8px 12px;
+  border: 1px solid rgb(244 246 251 / 42%);
+  border-radius: 6px;
+  background: rgb(11 16 32 / 92%);
+  color: #f4f6fb;
+  font-size: 13px;
+  line-height: 1.5;
+  white-space: normal;
+  opacity: 0;
+  transform: scale(0.96);
+  transform-origin: top left;
+  transition: opacity 140ms ease, transform 140ms ease;
+}
+
+.cursor-effect.is-tooltip-visible .cursor-effect__tip-line {
+  opacity: 1;
+}
+
+.cursor-effect.is-tooltip-visible .cursor-effect__tooltip {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.cursor-effect.is-clickable {
+  --effect-color: #3498db;
+}
+
+.cursor-effect.is-clickable .cursor-effect__dot,
+.cursor-effect.is-clickable .cursor-effect__ring,
+.cursor-effect.is-clickable .cursor-effect__pulse {
   border-radius: 50%;
+}
+
+.cursor-effect.is-clickable .cursor-effect__dot {
+  background: rgb(52 152 219 / 75%);
+}
+
+.cursor-effect.is-input .cursor-effect__dot {
+  width: 3px;
+  height: 35px;
+  border-radius: 1px;
+}
+
+.cursor-effect.is-tip {
+  --effect-color: #48d597;
+}
+
+.cursor-effect.is-disabled {
+  --effect-color: #ff4d4d;
 }
 
 .cursor-effect.is-pressed .cursor-effect__dot {
-  transform: translate(-50%, -50%) scale(0.65);
-  background: #a99eff;
+  width: 50px;
+  height: 50px;
+  border-radius: 0;
+  background: rgb(243 231 226 / 82%);
+  transition: width 100ms ease, height 100ms ease, background-color 100ms ease;
 }
 
-.cursor-effect.is-interactive .cursor-effect__ring {
-  border-color: #7c6cff;
-  border-radius: 50%;
+.cursor-effect.is-clicked .cursor-effect__ring {
+  animation: cursor-click 300ms ease-out;
 }
 
-.cursor-effect.is-interactive .cursor-effect__dot {
-  background: #a99eff;
+.cursor-effect__click-ring {
+  position: absolute;
+  z-index: 2;
+  top: var(--cursor-y, 0);
+  left: var(--cursor-x, 0);
+  width: 14px;
+  height: 14px;
+  border: 1px solid var(--effect-color);
+  border-radius: 2px;
+  opacity: 0;
+  transform: translate(-50%, -50%) scale(1);
+}
+
+.cursor-effect.is-clicked .cursor-effect__click-ring {
+  animation: cursor-click 300ms ease-out;
 }
 
 @keyframes cursor-pulse {
   0% {
-    opacity: 0.55;
+    opacity: 0.6;
     transform: scale(1);
   }
 
   100% {
     opacity: 0;
-    transform: scale(2.3);
+    transform: scale(3);
   }
 }
 
-@media (hover: none), (pointer: coarse) {
-  .cursor-effect {
-    display: none;
+@keyframes cursor-click {
+  0% {
+    opacity: 0.7;
+    transform: translate(-50%, -50%) scale(1);
+  }
+
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(3.2);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .cursor-effect,
   .cursor-effect__dot,
-  .cursor-effect__ring {
+  .cursor-effect__ring,
+  .cursor-effect__tooltip {
     transition: none;
   }
 
-  .cursor-effect__pulse {
-    animation: none !important;
+  .cursor-effect__pulse,
+  .cursor-effect__click-ring,
+  .cursor-effect.is-clicked .cursor-effect__ring {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
   }
 }
