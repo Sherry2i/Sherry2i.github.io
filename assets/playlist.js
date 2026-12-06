@@ -41,7 +41,7 @@ window.MUSIC_PLAYLIST = [
   {
     title: '花月成双',
     artist: '泠鸢yousa',
-    url: 'https://od.lk/s/ODFfMTQ4MjcwMjY3X3dFZHBl/%E6%B3%A0%E9%B8%A2yousa%20-%20%E8%8A%B1%E6%9C%88%E6%88%90%E5%8F%8C_H.ogg',
+    url: 'https://od.lk/s/ODFfMTQ4NDEzNzY4X1JYNnNQ/%E8%8A%B1%E6%9C%88%E6%88%90%E5%8F%8C%20cover%20%E4%B8%89%E6%97%A0Marblue%20-%20%E6%B3%A0%E9%B8%A2yousa.mp3',
     albumArtUrl: ''
   },
   {
