@@ -743,6 +743,128 @@
       return promise;
     }
 
+    const PLAY_COUNT_API = 'https://abacus.jasoncameron.dev';
+    const PLAY_COUNT_NAMESPACE = 'shyi.me';
+    const sharedPlayCounts = Object.create(null);
+    let lastCountsSyncAt = 0;
+    let countedCurrentPlay = false;
+    let listenedSeconds = 0;
+    let lastTimeUpdateAt = 0;
+
+    function getPlayCountKey(track) {
+      if (!track) return '';
+      if (track.countKey) return track.countKey;
+      const input = track.url;
+      let h1 = 0x811c9dc5;
+      let h2 = 0x811c9dc5;
+      for (let i = 0; i < input.length; i += 1) {
+        const c = input.charCodeAt(i);
+        h1 = Math.imul(h1 ^ c, 0x01000193);
+        h2 = Math.imul(h2 ^ (c + i), 0x01000193);
+      }
+      return `t_${(h1 >>> 0).toString(16).padStart(8, '0')}${(h2 >>> 0).toString(16).padStart(8, '0')}`;
+    }
+
+    function getLocalPlayCounts() {
+      try {
+        return JSON.parse(localStorage.getItem('oss_play_counts') || '{}');
+      } catch {
+        return {};
+      }
+    }
+
+    function getEffectivePlayCount(url) {
+      if (Object.prototype.hasOwnProperty.call(sharedPlayCounts, url)) {
+        return sharedPlayCounts[url];
+      }
+      const local = getLocalPlayCounts();
+      return Number(local[url]) || 0;
+    }
+
+    function getTopRankedTracks() {
+      const ranked = player.originalPlaylist
+        .map((song, index) => ({
+          url: song.url,
+          count: getEffectivePlayCount(song.url),
+          index
+        }))
+        .filter((item) => item.count > 0)
+        .sort((a, b) => b.count - a.count || a.index - b.index)
+        .slice(0, 3);
+
+      const rankMap = new Map();
+      ranked.forEach((item, idx) => {
+        rankMap.set(item.url, { rank: idx + 1, count: item.count });
+      });
+      return rankMap;
+    }
+
+    function buildPlayBadgeHtml(rankInfo) {
+      if (!rankInfo) return '';
+      const unit = rankInfo.count === 1 ? 'time' : 'times';
+      return `<span class="play-badge play-badge--rank${rankInfo.rank}" title="Top ${rankInfo.rank} · Played ${rankInfo.count} ${unit}">🔥</span>`;
+    }
+
+    function updatePlaylistBadges() {
+      if (!player.dom.playlistContainer) return;
+      const topRanks = getTopRankedTracks();
+      player.dom.playlistContainer.querySelectorAll('.playlist-song').forEach((row) => {
+        const badgesEl = row.querySelector('.playlist-song-badges');
+        if (!badgesEl) return;
+        badgesEl.innerHTML = buildPlayBadgeHtml(topRanks.get(row.dataset.trackUrl));
+      });
+    }
+
+    async function fetchTrackPlayCount(track) {
+      const key = getPlayCountKey(track);
+      if (!key) return;
+      try {
+        const res = await fetch(`${PLAY_COUNT_API}/get/${PLAY_COUNT_NAMESPACE}/${key}`);
+        if (res.status === 404) {
+          await fetch(`${PLAY_COUNT_API}/create/${PLAY_COUNT_NAMESPACE}/${key}?initializer=0`).catch(() => {});
+          sharedPlayCounts[track.url] = 0;
+          return;
+        }
+        if (!res.ok) return;
+        const data = await res.json();
+        if (typeof data.value === 'number') {
+          sharedPlayCounts[track.url] = data.value;
+        }
+      } catch {
+        // Ignore network errors and fall back cleanly
+      }
+    }
+
+    async function syncAllPlayCounts(force = false) {
+      const now = Date.now();
+      if (!force && now - lastCountsSyncAt < 30000) return;
+      lastCountsSyncAt = now;
+      await Promise.all(player.originalPlaylist.map((track) => fetchTrackPlayCount(track)));
+      updatePlaylistBadges();
+    }
+
+    async function incrementPlayCount(track) {
+      if (!track) return;
+      const local = getLocalPlayCounts();
+      local[track.url] = (Number(local[track.url]) || 0) + 1;
+      localStorage.setItem('oss_play_counts', JSON.stringify(local));
+
+      const key = getPlayCountKey(track);
+      if (!key) return;
+      try {
+        const res = await fetch(`${PLAY_COUNT_API}/hit/${PLAY_COUNT_NAMESPACE}/${key}`);
+        if (res.ok) {
+          const data = await res.json();
+          if (typeof data.value === 'number') {
+            sharedPlayCounts[track.url] = data.value;
+          }
+        }
+      } catch {
+        // Keep local fallback if offline
+      }
+      updatePlaylistBadges();
+    }
+
     function showToast(title, message) {
       if (!player.dom.toast) return;
       clearTimeout(toastTimeout);
@@ -842,6 +964,9 @@
       }
 
       player.currentTrack = safeIndex;
+      countedCurrentPlay = false;
+      listenedSeconds = 0;
+      lastTimeUpdateAt = 0;
       localStorage.setItem('oss_music_player_currentTrack', safeIndex);
 
       if (player.dom.songTitleEl) {
@@ -1095,11 +1220,15 @@
       const current = player.playlist[player.currentTrack];
       if (!current) return;
 
-      const counts = JSON.parse(localStorage.getItem('oss_play_counts') || '{}');
-      counts[current.url] = (counts[current.url] || 0) + 1;
-      localStorage.setItem('oss_play_counts', JSON.stringify(counts));
+      if (!countedCurrentPlay) {
+        countedCurrentPlay = true;
+        incrementPlayCount(current);
+      }
 
       if (player.repeatMode === 'one') {
+        countedCurrentPlay = false;
+        listenedSeconds = 0;
+        lastTimeUpdateAt = 0;
         player.audio.currentTime = 0;
         player.audio.play().catch(() => {});
       } else if (player.currentTrack === player.playlist.length - 1 && player.repeatMode !== 'all') {
@@ -1117,12 +1246,25 @@
 
     let isDraggingSlider = false;
     player.audio.addEventListener('timeupdate', () => {
+      const nowTime = player.audio.currentTime || 0;
+      if (player.isPlaying && !countedCurrentPlay) {
+        const delta = nowTime - lastTimeUpdateAt;
+        if (delta > 0 && delta < 2) {
+          listenedSeconds += delta;
+          if (listenedSeconds >= 15) {
+            countedCurrentPlay = true;
+            incrementPlayCount(player.playlist[player.currentTrack]);
+          }
+        }
+      }
+      lastTimeUpdateAt = nowTime;
+
       if (player.audio.duration) {
         if (player.dom.timelineSlider && !isDraggingSlider) {
-          player.dom.timelineSlider.value = (player.audio.currentTime / player.audio.duration) * 100;
+          player.dom.timelineSlider.value = (nowTime / player.audio.duration) * 100;
         }
         if (player.dom.currentTimeEl) {
-          player.dom.currentTimeEl.textContent = formatTime(player.audio.currentTime);
+          player.dom.currentTimeEl.textContent = formatTime(nowTime);
         }
       }
     });
@@ -1261,6 +1403,7 @@
       player.dom.playlistModal.classList.toggle('show');
       player.dom.settingsModal?.classList.remove('show');
       if (isOpening) {
+        syncAllPlayCounts();
         player.playlist.forEach((song) => {
           if (!getTrackArt(song)) resolveEmbeddedCover(song);
         });
@@ -1295,7 +1438,7 @@
         return;
       }
 
-      const counts = JSON.parse(localStorage.getItem('oss_play_counts') || '{}');
+      const topRanks = getTopRankedTracks();
       const isFiltered =
         (player.dom.playlistSearch && player.dom.playlistSearch.value.trim() !== '') ||
         (player.dom.filterFavBtn && player.dom.filterFavBtn.classList.contains('active'));
@@ -1317,10 +1460,7 @@
         const isVideo = song.url.toLowerCase().endsWith('.mp4');
         const videoTagHtml = isVideo ? '<span class="video-tag" title="Video File"><i class="fas fa-video"></i></span>' : '';
 
-        const playCountHtml =
-          counts[song.url] >= 3
-            ? `<span title="Played ${counts[song.url]} times" style="margin-left:6px; font-size:0.8rem;">🔥</span>`
-            : '';
+        const playCountHtml = buildPlayBadgeHtml(topRanks.get(song.url));
 
         const qIndex = player.queuedTracks.indexOf(song.url);
         let queueIconHtml = '';
@@ -1781,6 +1921,7 @@
       setupKeyboardShortcuts();
       setupMediaSession();
       setupPlaylistButtonProximity();
+      syncAllPlayCounts(true);
     }
 
     initializePlayer();
