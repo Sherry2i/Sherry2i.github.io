@@ -35,25 +35,25 @@ window.MUSIC_PLAYLIST = [
   {
     title: 'Venus Des Abribus',
     artist: 'Patricia Kaas',
-    url: 'https://od.lk/s/ODFfMTQ4MjY4OTY2XzgxcjVG/Patricia%20Kaas%20-%20Venus%20Des%20Abribus.flac',
+    url: 'https://music.ori.cc.cd/music/Patricia%20Kaas%20-%20Venus%20Des%20Abribus.flac',
     albumArtUrl: ''
   },
   {
     title: '花月成双',
     artist: '泠鸢yousa',
-    url: 'https://od.lk/s/ODFfMTQ4NDEzNzY4X1JYNnNQ/%E8%8A%B1%E6%9C%88%E6%88%90%E5%8F%8C%20cover%20%E4%B8%89%E6%97%A0Marblue%20-%20%E6%B3%A0%E9%B8%A2yousa.mp3',
+    url: 'https://music.ori.cc.cd/music/%E8%8A%B1%E6%9C%88%E6%88%90%E5%8F%8C%20cover%20%E4%B8%89%E6%97%A0Marblue%20-%20%E6%B3%A0%E9%B8%A2yousa.flac',
     albumArtUrl: ''
   },
   {
     title: '遗憾',
     artist: '许美静',
-    url: 'https://od.lk/s/ODFfMTQ4MjY4NTg1X3ZhTzNt/%E9%81%97%E6%86%BE%20-%20%E8%AE%B8%E7%BE%8E%E9%9D%99.flac',
+    url: 'https://music.ori.cc.cd/music/%E9%81%97%E6%86%BE%20-%20%E8%AE%B8%E7%BE%8E%E9%9D%99.flac',
     albumArtUrl: ''
   },
   {
     title: '放120个心',
     artist: '辛欣',
-    url: 'https://od.lk/s/ODFfMTQ4MjY2MzgwX0RueGVS/%E8%BE%9B%E6%AC%A3-%E6%94%BE120%E4%B8%AA%E5%BF%83.mp3',
+    url: 'https://music.ori.cc.cd/music/%E8%BE%9B%E6%AC%A3-%E6%94%BE120%E4%B8%AA%E5%BF%83.mp3',
     albumArtUrl: ''
   }
 ];
