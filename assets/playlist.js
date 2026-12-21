@@ -5,31 +5,31 @@ window.MUSIC_PLAYLIST = [
   {
     title: '惊梦',
     artist: 'Aosaki / Himawari',
-    url: 'https://od.lk/s/ODFfMTQ4MjUyNzE4X2ZDUkZD/Aosaki%20_%20Himawari%20-%20%E6%83%8A%E6%A2%A6_H.ogg',
+    url: 'https://music.ori.cc.cd/music/Aosaki%20_%20Himawari%20-%20%E6%83%8A%E6%A2%A6_H.ogg',
     albumArtUrl: ''
   },
   {
     title: 'Comme un saule',
     artist: 'Ghostly Kisses',
-    url: 'https://od.lk/s/ODFfMTQ4MjUzMjMzX0xBRXBS/Comme%20un%20saule%20-%20Ghostly%20Kisses.flac',
+    url: 'https://music.ori.cc.cd/music/Comme%20un%20saule%20-%20Ghostly%20Kisses.flac',
     albumArtUrl: ''
   },
   {
     title: 'RADICAL DREAMERS 〜盗めない宝石〜',
     artist: '光田康典',
-    url: 'https://od.lk/s/ODFfMTQ4MjUyOTYyX29LbVk1/%E5%85%89%E7%94%B0%E5%BA%B7%E5%85%B8%20-%20RADICAL%20DREAMERS%20%E3%80%9C%E7%9B%97%E3%82%81%E3%81%AA%E3%81%84%E5%AE%9D%E7%9F%B3%E3%80%9C%20%28%E6%BF%80%E8%BF%9B%E7%9A%84%E6%A2%A6%E6%83%B3%E5%AE%B6%E3%80%9C%E6%97%A0%E6%B3%95%E7%AA%83%E5%8F%96%E7%9A%84%E5%AE%9D%E7%9F%B3%E3%80%9C%29.flac',
+    url: 'https://music.ori.cc.cd/music/%E5%85%89%E7%94%B0%E5%BA%B7%E5%85%B8%20-%20RADICAL%20DREAMERS%20%E3%80%9C%E7%9B%97%E3%82%81%E3%81%AA%E3%81%84%E5%AE%9D%E7%9F%B3%E3%80%9C%20(%E6%BF%80%E8%BF%9B%E7%9A%84%E6%A2%A6%E6%83%B3%E5%AE%B6%E3%80%9C%E6%97%A0%E6%B3%95%E7%AA%83%E5%8F%96%E7%9A%84%E5%AE%9D%E7%9F%B3%E3%80%9C).flac',
     albumArtUrl: ''
   },
   {
     title: 'Beautiful People Beautiful Problems',
     artist: 'Lana Del Rey、Stevie Nicks',
-    url: 'https://od.lk/s/ODFfMTQ4MjY5NDY4X3p4TGN3/Beautiful%20People%20Beautiful%20Problems%20-%20Lana%20Del%20Rey%E3%80%81Stevie%20Nicks.flac',
+    url: 'https://music.ori.cc.cd/music/Beautiful%20People%20Beautiful%20Problems%20-%20Lana%20Del%20Rey%E3%80%81Stevie%20Nicks.flac',
     albumArtUrl: ''
   },
   {
     title: 'I DO',
     artist: 'i-dle',
-    url: 'https://od.lk/s/ODFfMTQ4MjcxNzM1X1lSVzhm/i-dle%20-%20I%20DO.flac',
+    url: 'https://music.ori.cc.cd/music/i-dle%20-%20I%20DO.flac',
     albumArtUrl: ''
   },
   {
