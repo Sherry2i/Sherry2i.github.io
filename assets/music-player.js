@@ -754,7 +754,8 @@
     function getPlayCountKey(track) {
       if (!track) return '';
       if (track.countKey) return track.countKey;
-      const input = track.url;
+      const identity = `${(track.title || '').trim().toLowerCase()}::${(track.artist || '').trim().toLowerCase()}`;
+      const input = identity !== '::' ? identity : track.url;
       let h1 = 0x811c9dc5;
       let h2 = 0x811c9dc5;
       for (let i = 0; i < input.length; i += 1) {
@@ -773,19 +774,21 @@
       }
     }
 
-    function getEffectivePlayCount(url) {
-      if (Object.prototype.hasOwnProperty.call(sharedPlayCounts, url)) {
-        return sharedPlayCounts[url];
+    function getEffectivePlayCount(track) {
+      if (!track) return 0;
+      if (Object.prototype.hasOwnProperty.call(sharedPlayCounts, track.url)) {
+        return sharedPlayCounts[track.url];
       }
       const local = getLocalPlayCounts();
-      return Number(local[url]) || 0;
+      const key = getPlayCountKey(track);
+      return Number(local[key] ?? local[track.url]) || 0;
     }
 
     function getTopRankedTracks() {
       const ranked = player.originalPlaylist
         .map((song, index) => ({
           url: song.url,
-          count: getEffectivePlayCount(song.url),
+          count: getEffectivePlayCount(song),
           index
         }))
         .filter((item) => item.count > 0)
@@ -845,11 +848,12 @@
 
     async function incrementPlayCount(track) {
       if (!track) return;
+      const key = getPlayCountKey(track);
       const local = getLocalPlayCounts();
-      local[track.url] = (Number(local[track.url]) || 0) + 1;
+      const storageKey = key || track.url;
+      local[storageKey] = (Number(local[storageKey] ?? local[track.url]) || 0) + 1;
       localStorage.setItem('oss_play_counts', JSON.stringify(local));
 
-      const key = getPlayCountKey(track);
       if (!key) return;
       try {
         const res = await fetch(`${PLAY_COUNT_API}/hit/${PLAY_COUNT_NAMESPACE}/${key}`);
