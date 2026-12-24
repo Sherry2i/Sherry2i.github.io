@@ -460,93 +460,81 @@ async function handleMusicRequest(event) {
   );
 }
 
+function parseContributionsHtml(html) {
+  const totalMatch = html.match(
+    /<h2[^>]*id="js-contribution-activity-description"[^>]*>([\s\S]*?)<\/h2>/i
+  );
+  const totalText = totalMatch ? totalMatch[1].replace(/\s+/g, ' ').trim() : '';
+  const totalNumMatch = totalText.match(/([\d,]+)\s+contribution/i);
+
+  const tipsById = new Map();
+  const tipRegex = /<tool-tip\b[^>]*for="([^"]+)"[^>]*>([\s\S]*?)<\/tool-tip>/gi;
+  for (const match of html.matchAll(tipRegex)) {
+    tipsById.set(match[1], match[2].replace(/\s+/g, ' ').trim());
+  }
+
+  const days = [];
+  const tdRegex = /<td\b[^>]*ContributionCalendar-day[^>]*>/gi;
+  for (const match of html.matchAll(tdRegex)) {
+    const tag = match[0];
+    const date = tag.match(/data-date="(\d{4}-\d{2}-\d{2})"/)?.[1];
+    if (!date) continue;
+    const rawLevel = Number(tag.match(/data-level="([0-4])"/)?.[1] ?? 0);
+    const level = Number.isInteger(rawLevel) && rawLevel >= 0 && rawLevel <= 4 ? rawLevel : 0;
+    const id = tag.match(/\bid="([^"]+)"/)?.[1];
+    const tip = id ? tipsById.get(id) || '' : '';
+    const countMatch = tip.match(/^([\d,]+)\s+contribution/i);
+    const count = countMatch ? Number(countMatch[1].replace(/,/g, '')) || 0 : 0;
+    days.push({ date, level, count });
+  }
+
+  days.sort((a, b) => a.date.localeCompare(b.date));
+  const summed = days.reduce((sum, d) => sum + d.count, 0);
+  const total = totalNumMatch ? Number(totalNumMatch[1].replace(/,/g, '')) || summed : summed;
+
+  return { total, days };
+}
+
 async function handleGitHub(event) {
   const now = Date.now();
   const cachedRes = await ddb.send(new GetCommand({ TableName: TABLE_NAME, Key: { pk: 'GITHUB', sk: 'LATEST' } }));
   const cached = cachedRes.Item;
-  const cacheFresh = cached && cached.fetchedAtMs && now - cached.fetchedAtMs < 10 * 60 * 1000;
+  const hasHeatmapCache = Array.isArray(cached?.payload?.days) && cached.payload.days.length > 0;
+  const cacheFresh = hasHeatmapCache && cached.fetchedAtMs && now - cached.fetchedAtMs < 30 * 60 * 1000;
 
-  if (cacheFresh && cached.payload) {
+  if (cacheFresh) {
     return json(200, cached.payload, event, 'public, max-age=300, s-maxage=600');
   }
 
   try {
-    const ghHeaders = {
-      Accept: 'application/vnd.github+json',
-      'User-Agent': 'shyi-me-site-backend'
-    };
-    const [profileRes, reposRes] = await Promise.all([
-      fetch(`https://api.github.com/users/${GITHUB_USER}`, { headers: ghHeaders }),
-      fetch(`https://api.github.com/users/${GITHUB_USER}/repos?sort=pushed&per_page=12`, { headers: ghHeaders })
-    ]);
+    const res = await fetch(`https://github.com/users/${encodeURIComponent(GITHUB_USER)}/contributions`, {
+      headers: {
+        Accept: 'text/html',
+        'User-Agent': 'shyi-me-site-backend'
+      }
+    });
 
-    if (!profileRes.ok || !reposRes.ok) {
-      if (cached?.payload) {
+    if (!res.ok) {
+      if (hasHeatmapCache) {
         return json(200, { ...cached.payload, stale: true }, event, 'public, max-age=120, s-maxage=300');
       }
-      return json(502, { error: 'GitHub API unavailable' }, event);
+      return json(502, { error: 'GitHub contributions unavailable' }, event);
     }
 
-    const profileData = await profileRes.json();
-    const reposData = await reposRes.json();
+    const html = await res.text();
+    const { total, days } = parseContributionsHtml(html);
 
-    const repos = (Array.isArray(reposData) ? reposData : [])
-      .filter((r) => !r.fork)
-      .slice(0, 6)
-      .map((r) => ({
-        name: r.name,
-        description: cleanText(r.description || '', 120),
-        url: r.html_url,
-        language: r.language || '',
-        stars: Number(r.stargazers_count) || 0,
-        forks: Number(r.forks_count) || 0,
-        pushedAt: r.pushed_at
-      }));
-
-    const totalStars = (Array.isArray(reposData) ? reposData : []).reduce(
-      (sum, r) => sum + (Number(r.stargazers_count) || 0),
-      0
-    );
-
-    const today = getUtcDateKey();
-    await ddb.send(
-      new PutCommand({
-        TableName: TABLE_NAME,
-        Item: {
-          pk: 'GITHUB_HISTORY',
-          sk: today,
-          totalStars,
-          publicRepos: Number(profileData.public_repos) || 0,
-          followers: Number(profileData.followers) || 0,
-          updatedAt: new Date(now).toISOString()
-        }
-      })
-    );
-
-    const historyRes = await ddb.send(
-      new QueryCommand({
-        TableName: TABLE_NAME,
-        KeyConditionExpression: 'pk = :pk',
-        ExpressionAttributeValues: { ':pk': 'GITHUB_HISTORY' },
-        ScanIndexForward: false,
-        Limit: 14
-      })
-    );
+    if (days.length === 0) {
+      if (hasHeatmapCache) {
+        return json(200, { ...cached.payload, stale: true }, event, 'public, max-age=120, s-maxage=300');
+      }
+      return json(502, { error: 'GitHub contributions parse failed' }, event);
+    }
 
     const payload = {
-      profile: {
-        login: profileData.login,
-        name: profileData.name || profileData.login,
-        publicRepos: Number(profileData.public_repos) || 0,
-        followers: Number(profileData.followers) || 0,
-        following: Number(profileData.following) || 0,
-        url: profileData.html_url
-      },
-      totalStars,
-      repos,
-      starHistory: (historyRes.Items || [])
-        .map((h) => ({ date: h.sk, stars: Number(h.totalStars) || 0 }))
-        .reverse(),
+      user: GITHUB_USER,
+      total,
+      days,
       updatedAt: new Date(now).toISOString()
     };
 
@@ -564,7 +552,7 @@ async function handleGitHub(event) {
 
     return json(200, payload, event, 'public, max-age=300, s-maxage=600');
   } catch {
-    if (cached?.payload) {
+    if (hasHeatmapCache) {
       return json(200, { ...cached.payload, stale: true }, event, 'public, max-age=120, s-maxage=300');
     }
     return json(502, { error: 'GitHub fetch failed' }, event);
@@ -574,6 +562,7 @@ async function handleGitHub(event) {
 export async function handler(event) {
   const method = (event?.requestContext?.http?.method || event?.httpMethod || 'GET').toUpperCase();
   const path = (event?.rawPath || event?.path || '/').replace(/\/+$/, '') || '/';
+  const isRead = method === 'GET' || method === 'HEAD';
 
   if (method === 'OPTIONS') {
     return {
@@ -584,20 +573,34 @@ export async function handler(event) {
   }
 
   try {
-    if (method === 'GET' && path === '/api/health') {
-      return json(200, { ok: true, region: process.env.AWS_REGION || 'unknown' }, event);
+    let response;
+    if (isRead && path === '/api/health') {
+      response = json(200, { ok: true, region: process.env.AWS_REGION || 'unknown' }, event);
+    } else if (isRead && path === '/api/stats') {
+      response = await handleGetStats(event);
+    } else if (method === 'POST' && path === '/api/visit') {
+      response = await handleVisit(event);
+    } else if (method === 'POST' && path === '/api/poke') {
+      response = await handlePoke(event);
+    } else if (method === 'POST' && path === '/api/music/play') {
+      response = await handleMusicPlay(event);
+    } else if (method === 'POST' && path === '/api/music/like') {
+      response = await handleMusicLike(event);
+    } else if (method === 'POST' && path === '/api/music/request') {
+      response = await handleMusicRequest(event);
+    } else if (isRead && path === '/api/github') {
+      response = await handleGitHub(event);
+    } else {
+      response = json(404, { error: 'Not found' }, event);
     }
-    if (method === 'GET' && path === '/api/stats') return await handleGetStats(event);
-    if (method === 'POST' && path === '/api/visit') return await handleVisit(event);
-    if (method === 'POST' && path === '/api/poke') return await handlePoke(event);
-    if (method === 'POST' && path === '/api/music/play') return await handleMusicPlay(event);
-    if (method === 'POST' && path === '/api/music/like') return await handleMusicLike(event);
-    if (method === 'POST' && path === '/api/music/request') return await handleMusicRequest(event);
-    if (method === 'GET' && path === '/api/github') return await handleGitHub(event);
 
-    return json(404, { error: 'Not found' }, event);
+    if (method === 'HEAD') {
+      return { ...response, body: '' };
+    }
+    return response;
   } catch (err) {
     console.error('Handler error:', err);
-    return json(500, { error: 'Internal error' }, event);
+    const errRes = json(500, { error: 'Internal error' }, event);
+    return method === 'HEAD' ? { ...errRes, body: '' } : errRes;
   }
 }

@@ -21,35 +21,124 @@
     return '';
   }
 
-  function relativeTime(iso) {
-    if (!iso) return '';
-    const diffSec = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 1000));
-    if (diffSec < 60) return '刚刚';
-    if (diffSec < 3600) return `${Math.floor(diffSec / 60)} 分钟前`;
-    if (diffSec < 86400) return `${Math.floor(diffSec / 3600)} 小时前`;
-    return `${Math.floor(diffSec / 86400)} 天前`;
+  const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+  function formatContributionTip(day) {
+    if (!day) return '';
+    const count = Number(day.count) || 0;
+    if (count === 0) return `No contributions on ${day.date}`;
+    return `${count} ${count === 1 ? 'contribution' : 'contributions'} on ${day.date}`;
   }
 
-  function buildSparklineSvg(history) {
-    if (!Array.isArray(history) || history.length < 2) return '';
-    const values = history.map((h) => Number(h.stars) || 0);
-    const min = Math.min(...values);
-    const max = Math.max(...values);
-    const span = max - min || 1;
-    const width = 120;
-    const height = 28;
-    const points = values
-      .map((v, i) => {
-        const x = (i / (values.length - 1)) * width;
-        const y = height - 4 - ((v - min) / span) * (height - 8);
-        return `${x.toFixed(1)},${y.toFixed(1)}`;
-      })
-      .join(' ');
-    return `
-      <svg class="gh-sparkline" viewBox="0 0 ${width} ${height}" aria-hidden="true">
-        <polyline fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" points="${points}" />
-      </svg>
+  function buildHeatmapModel(days) {
+    if (!Array.isArray(days) || days.length === 0) return null;
+
+    const firstDate = new Date(`${days[0].date}T00:00:00Z`);
+    const startOffset = Number.isNaN(firstDate.getTime()) ? 0 : firstDate.getUTCDay();
+    const padded = Array.from({ length: startOffset }, () => null).concat(days);
+
+    const weeks = [];
+    for (let i = 0; i < padded.length; i += 7) {
+      const col = padded.slice(i, i + 7);
+      while (col.length < 7) col.push(null);
+      weeks.push(col);
+    }
+
+    const months = [];
+    let lastMonth = -1;
+    for (let w = 0; w < weeks.length; w += 1) {
+      const anchor = weeks[w].find(Boolean);
+      if (!anchor) continue;
+      const monthIdx = Number(anchor.date.slice(5, 7)) - 1;
+      if (monthIdx !== lastMonth && monthIdx >= 0 && monthIdx < 12) {
+        months.push({ week: w, label: MONTH_NAMES[monthIdx] });
+        lastMonth = monthIdx;
+      }
+    }
+
+    // Avoid colliding labels when the first week is a partial month right before the next month
+    if (months.length >= 2 && months[1].week - months[0].week < 3) {
+      months.shift();
+    }
+
+    return { weeks, months };
+  }
+
+  function renderHeatmap(container, data) {
+    const model = buildHeatmapModel(data?.days);
+    if (!model) {
+      container.innerHTML = '<div class="gh-empty">暂时无法获取贡献热力图，请稍后再试。</div>';
+      return;
+    }
+
+    const { weeks, months } = model;
+    const total = Number(data.total) || 0;
+    const weekCount = weeks.length;
+
+    const monthsHtml = months
+      .map((m) => `<span class="gh-hm-month" style="grid-column:${m.week + 1}">${m.label}</span>`)
+      .join('');
+
+    // Grid uses grid-auto-flow: column so each 7-cell week renders vertically
+    let cellsHtml = '';
+    for (let w = 0; w < weekCount; w += 1) {
+      for (let r = 0; r < 7; r += 1) {
+        const day = weeks[w][r];
+        if (!day) {
+          cellsHtml += '<span class="gh-hm-cell is-pad" aria-hidden="true"></span>';
+          continue;
+        }
+        const level = Math.max(0, Math.min(4, Number(day.level) || 0));
+        const tip = formatContributionTip(day);
+        cellsHtml += `<span class="gh-hm-cell" data-level="${level}" data-tip="${tip}" title="${tip}" role="gridcell" aria-label="${tip}"></span>`;
+      }
+    }
+
+    const legendCells = [0, 1, 2, 3, 4]
+      .map((lvl) => `<span class="gh-hm-cell gh-hm-legend-cell" data-level="${lvl}" aria-hidden="true"></span>`)
+      .join('');
+
+    container.innerHTML = `
+      <div class="gh-hm-head">
+        <span class="gh-hm-total"><strong>${formatNumber(total)}</strong> ${total === 1 ? 'contribution' : 'contributions'} in the last year</span>
+      </div>
+      <div class="gh-hm-scroll">
+        <div class="gh-hm-canvas" style="--gh-weeks:${weekCount}">
+          <div class="gh-hm-months">${monthsHtml}</div>
+          <div class="gh-hm-weekdays" aria-hidden="true">
+            <span style="grid-row:2">Mon</span>
+            <span style="grid-row:4">Wed</span>
+            <span style="grid-row:6">Fri</span>
+          </div>
+          <div class="gh-hm-grid" role="grid" aria-label="GitHub contribution heatmap">${cellsHtml}</div>
+        </div>
+      </div>
+      <div class="gh-hm-foot">
+        <span class="gh-hm-hover" aria-live="polite"></span>
+        <div class="gh-hm-legend" aria-hidden="true">
+          <span>Less</span>
+          <div class="gh-hm-legend-scale">${legendCells}</div>
+          <span>More</span>
+        </div>
+      </div>
     `;
+
+    const grid = container.querySelector('.gh-hm-grid');
+    const hoverText = container.querySelector('.gh-hm-hover');
+    if (grid && hoverText) {
+      grid.addEventListener('pointerover', (e) => {
+        const cell = e.target.closest('.gh-hm-cell[data-tip]');
+        if (cell) hoverText.textContent = cell.dataset.tip || '';
+      });
+      grid.addEventListener('pointerleave', () => {
+        hoverText.textContent = '';
+      });
+    }
+
+    const scroller = container.querySelector('.gh-hm-scroll');
+    if (scroller && scroller.scrollWidth > scroller.clientWidth) {
+      scroller.scrollLeft = scroller.scrollWidth;
+    }
   }
 
   function mountWidgets() {
@@ -71,12 +160,12 @@
       <div class="site-gh-toggle-wrap">
         <button id="site-gh-toggle" class="site-gh-toggle" type="button" aria-expanded="false" aria-controls="site-gh-panel">
           <i class="fab fa-github" aria-hidden="true"></i>
-          <span>项目动态墙</span>
+          <span>贡献热力图</span>
           <i class="fas fa-chevron-down site-gh-chevron" aria-hidden="true"></i>
         </button>
       </div>
       <div id="site-gh-panel" class="site-gh-panel" hidden>
-        <div id="site-gh-content" class="site-gh-content">正在拉取 GitHub 项目快照…</div>
+        <div id="site-gh-content" class="site-gh-content">正在拉取 GitHub 贡献热力图…</div>
       </div>
     `;
     main.appendChild(container);
@@ -123,51 +212,15 @@
     });
 
     let ghLoaded = false;
-    async function loadGitHubWall() {
+    async function loadGitHubHeatmap() {
       if (ghLoaded) return;
       ghLoaded = true;
       try {
         const data = await api.getGitHub();
-        const repos = data.repos || [];
-        const reposHtml = repos
-          .map(
-            (r) => `
-            <a class="gh-repo-item" href="${r.url}" target="_blank" rel="noopener noreferrer" draggable="false">
-              <div class="gh-repo-top">
-                <span class="gh-repo-name"></span>
-                <span class="gh-repo-meta">
-                  ${r.language ? `<span class="gh-lang">${r.language}</span>` : ''}
-                  <span class="gh-stars">★ ${r.stars}</span>
-                </span>
-              </div>
-              ${r.description ? '<div class="gh-repo-desc"></div>' : ''}
-              <div class="gh-repo-time">更新于 ${relativeTime(r.pushedAt)}</div>
-            </a>
-          `
-          )
-          .join('');
-
-        ghContent.innerHTML = `
-          <div class="gh-summary">
-            <div><strong>${data.profile?.publicRepos ?? 0}</strong><span>仓库</span></div>
-            <div><strong>${data.totalStars ?? 0}</strong><span>Stars</span></div>
-            <div><strong>${data.profile?.followers ?? 0}</strong><span>Followers</span></div>
-            ${buildSparklineSvg(data.starHistory)}
-          </div>
-          <div class="gh-repo-list">${reposHtml || '<div class="gh-empty">暂无公开仓库</div>'}</div>
-        `;
-
-        const repoEls = ghContent.querySelectorAll('.gh-repo-item');
-        repos.forEach((r, idx) => {
-          const el = repoEls[idx];
-          if (!el) return;
-          el.querySelector('.gh-repo-name').textContent = r.name;
-          const desc = el.querySelector('.gh-repo-desc');
-          if (desc) desc.textContent = r.description;
-        });
+        renderHeatmap(ghContent, data);
       } catch {
         ghLoaded = false;
-        ghContent.innerHTML = '<div class="gh-empty">暂时无法拉取 GitHub 动态，请稍后再试。</div>';
+        ghContent.innerHTML = '<div class="gh-empty">暂时无法拉取贡献热力图，请稍后再试。</div>';
       }
     }
 
@@ -176,7 +229,7 @@
       ghPanel.hidden = !opening;
       ghToggle.setAttribute('aria-expanded', String(opening));
       ghToggle.classList.toggle('is-open', opening);
-      if (opening) loadGitHubWall();
+      if (opening) loadGitHubHeatmap();
     });
 
     // Initial stats fetch + cookie-less visit tracking (once per session)
