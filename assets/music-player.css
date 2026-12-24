@@ -870,12 +870,30 @@
   color: var(--secondary-text);
 }
 
+#music-player .playlist-song .fav-wrap {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex-shrink: 0;
+}
+
 #music-player .playlist-song .fav-icon {
   margin-left: auto;
   opacity: 0;
   color: var(--secondary-text);
   font-size: 0.8rem;
   transition: opacity 0.15s ease;
+}
+
+#music-player .playlist-song .fav-wrap .fav-icon {
+  margin-left: 0;
+}
+
+#music-player .playlist-song .fav-count {
+  font-size: 0.68rem;
+  color: var(--secondary-text);
+  opacity: 0.85;
 }
 
 #music-player .playlist-song:hover .fav-icon,
@@ -885,6 +903,92 @@
 
 #music-player .playlist-song .fav-icon.active {
   color: var(--highlight-color);
+}
+
+#music-player #request-song-btn {
+  background: none;
+  border: none;
+  color: var(--secondary-text);
+  transition: color 0.2s ease, transform 0.2s ease;
+  padding: 4px;
+  font-size: 0.9rem;
+}
+
+#music-player #request-song-btn:hover,
+#music-player #request-song-btn.active {
+  color: var(--highlight-color);
+  transform: scale(1.1);
+}
+
+#music-player .request-panel {
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border-color);
+  background: rgba(0, 0, 0, 0.2);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+#music-player .request-panel[hidden] {
+  display: none;
+}
+
+#music-player .request-form {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+#music-player .request-form input {
+  width: 100%;
+  background: rgba(0, 0, 0, 0.35);
+  border: 1px solid var(--border-color);
+  color: var(--primary-text);
+  padding: 5px 8px;
+  font-family: var(--font-stack);
+  font-size: 0.82rem;
+  border-radius: 6px;
+}
+
+#music-player .request-form-row {
+  display: flex;
+  gap: 6px;
+}
+
+#music-player .request-submit-btn {
+  padding: 5px 12px;
+  border: 1px solid var(--highlight-color);
+  border-radius: 6px;
+  background: var(--highlight-color);
+  color: #fff;
+  font-size: 0.8rem;
+  font-weight: 600;
+  flex-shrink: 0;
+}
+
+#music-player .request-status {
+  font-size: 0.75rem;
+  color: var(--secondary-text);
+  min-height: 16px;
+}
+
+#music-player .request-recent-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 76px;
+  overflow-y: auto;
+  font-size: 0.74rem;
+  color: var(--secondary-text);
+}
+
+#music-player .request-recent-item {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 #music-player .playlist-song .queue-icon {

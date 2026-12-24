@@ -1,0 +1,6 @@
+backend/lambda.zip
+backend/cf-dist-config.json
+backend/outputs.json
+CLAUDE.md
+AGENTS.md
+.cursor/

@@ -1,0 +1,7 @@
+{
+  "Name": "shyi-site-api-oac",
+  "Description": "OAC signing CloudFront requests to shyi-site-api Lambda Function URL",
+  "SigningProtocol": "sigv4",
+  "SigningBehavior": "always",
+  "OriginAccessControlOriginType": "lambda"
+}

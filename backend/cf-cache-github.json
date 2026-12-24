@@ -1,0 +1,24 @@
+{
+  "Name": "shyi-api-github-cache",
+  "Comment": "Cache GitHub repo wall JSON for 10 minutes, vary by Origin for CORS",
+  "DefaultTTL": 600,
+  "MaxTTL": 600,
+  "MinTTL": 0,
+  "ParametersInCacheKeyAndForwardedToOrigin": {
+    "EnableAcceptEncodingGzip": true,
+    "EnableAcceptEncodingBrotli": true,
+    "HeadersConfig": {
+      "HeaderBehavior": "whitelist",
+      "Headers": {
+        "Quantity": 1,
+        "Items": ["Origin"]
+      }
+    },
+    "CookiesConfig": {
+      "CookieBehavior": "none"
+    },
+    "QueryStringsConfig": {
+      "QueryStringBehavior": "none"
+    }
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "Name": "shyi-api-stats-cache",
+  "Comment": "Cache site stats JSON for 15 seconds, vary by Origin for CORS",
+  "DefaultTTL": 15,
+  "MaxTTL": 15,
+  "MinTTL": 0,
+  "ParametersInCacheKeyAndForwardedToOrigin": {
+    "EnableAcceptEncodingGzip": true,
+    "EnableAcceptEncodingBrotli": true,
+    "HeadersConfig": {
+      "HeaderBehavior": "whitelist",
+      "Headers": {
+        "Quantity": 1,
+        "Items": ["Origin"]
+      }
+    },
+    "CookiesConfig": {
+      "CookieBehavior": "none"
+    },
+    "QueryStringsConfig": {
+      "QueryStringBehavior": "none"
+    }
+  }
+}

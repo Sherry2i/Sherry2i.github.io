@@ -61,6 +61,7 @@
               <div class="modal-header-top">
                 <h3 id="playlist-modal-title">Playlist</h3>
                 <div style="display:flex; align-items:center; margin-left:auto; margin-right:12px; gap:8px;">
+                  <button id="request-song-btn" type="button" title="访客点歌" aria-label="Request a song"><i class="fas fa-plus"></i></button>
                   <button id="settings-btn" type="button" title="Settings" aria-label="Settings"><i class="fas fa-cog"></i></button>
                 </div>
                 <button class="modal-close-btn" type="button" aria-label="Close Playlist">&times;</button>
@@ -75,6 +76,20 @@
                 <button id="speed-btn" type="button" class="modal-control-btn" title="Speed: 1x" aria-label="Change Speed"><i class="fas fa-tachometer-alt"></i> <span>1x</span></button>
                 <button id="reverb-btn" type="button" class="modal-control-btn" title="Reverb" aria-label="Toggle Reverb"><i class="fas fa-magic"></i> <span>Reverb</span></button>
               </div>
+            </div>
+            <div id="request-panel" class="request-panel" hidden>
+              <form id="request-form" class="request-form">
+                <div class="request-form-row">
+                  <input type="text" id="request-title" maxlength="60" placeholder="歌名（必填）" required>
+                  <input type="text" id="request-artist" maxlength="60" placeholder="歌手">
+                </div>
+                <div class="request-form-row">
+                  <input type="text" id="request-note" maxlength="120" placeholder="推荐理由 / 留言（可选）">
+                  <button type="submit" class="request-submit-btn">点歌</button>
+                </div>
+              </form>
+              <div id="request-status" class="request-status" aria-live="polite"></div>
+              <div id="request-recent-list" class="request-recent-list"></div>
             </div>
             <div id="playlist-container"></div>
           </div>
@@ -743,9 +758,8 @@
       return promise;
     }
 
-    const PLAY_COUNT_API = 'https://abacus.jasoncameron.dev';
-    const PLAY_COUNT_NAMESPACE = 'shyi.me';
     const sharedPlayCounts = Object.create(null);
+    const sharedLikeCounts = Object.create(null);
     let lastCountsSyncAt = 0;
     let countedCurrentPlay = false;
     let listenedSeconds = 0;
@@ -812,38 +826,64 @@
       if (!player.dom.playlistContainer) return;
       const topRanks = getTopRankedTracks();
       player.dom.playlistContainer.querySelectorAll('.playlist-song').forEach((row) => {
+        const url = row.dataset.trackUrl;
         const badgesEl = row.querySelector('.playlist-song-badges');
-        if (!badgesEl) return;
-        badgesEl.innerHTML = buildPlayBadgeHtml(topRanks.get(row.dataset.trackUrl));
+        if (badgesEl) {
+          badgesEl.innerHTML = buildPlayBadgeHtml(topRanks.get(url));
+        }
+        const favCountEl = row.querySelector('.fav-count');
+        if (favCountEl) {
+          const likes = sharedLikeCounts[url] || 0;
+          favCountEl.textContent = likes > 0 ? String(likes) : '';
+        }
       });
     }
 
-    async function fetchTrackPlayCount(track) {
-      const key = getPlayCountKey(track);
-      if (!key) return;
-      try {
-        const res = await fetch(`${PLAY_COUNT_API}/get/${PLAY_COUNT_NAMESPACE}/${key}`);
-        if (res.status === 404) {
-          await fetch(`${PLAY_COUNT_API}/create/${PLAY_COUNT_NAMESPACE}/${key}?initializer=0`).catch(() => {});
-          sharedPlayCounts[track.url] = 0;
-          return;
+    function applySiteStatsToPlayer(stats) {
+      if (!stats || !stats.songs) return;
+      player.originalPlaylist.forEach((track) => {
+        const key = getPlayCountKey(track);
+        const s = stats.songs[key];
+        if (s) {
+          sharedPlayCounts[track.url] = Number(s.plays) || 0;
+          sharedLikeCounts[track.url] = Number(s.likes) || 0;
         }
-        if (!res.ok) return;
-        const data = await res.json();
-        if (typeof data.value === 'number') {
-          sharedPlayCounts[track.url] = data.value;
-        }
-      } catch {
-        // Ignore network errors and fall back cleanly
+      });
+      updatePlaylistBadges();
+      renderRecentRequests(stats.requests || []);
+    }
+
+    function renderRecentRequests(requests) {
+      const listEl = document.getElementById('request-recent-list');
+      if (!listEl) return;
+      if (!requests.length) {
+        listEl.textContent = '暂无点歌记录，来推荐第一首吧～';
+        return;
       }
+      listEl.innerHTML = '';
+      requests.slice(0, 6).forEach((r) => {
+        const row = document.createElement('div');
+        row.className = 'request-recent-item';
+        const left = document.createElement('span');
+        left.textContent = r.artist ? `${r.title} - ${r.artist}` : r.title;
+        const right = document.createElement('span');
+        right.textContent = r.city || r.country || '';
+        row.append(left, right);
+        listEl.appendChild(row);
+      });
     }
 
     async function syncAllPlayCounts(force = false) {
       const now = Date.now();
-      if (!force && now - lastCountsSyncAt < 30000) return;
+      if (!force && now - lastCountsSyncAt < 20000) return;
       lastCountsSyncAt = now;
-      await Promise.all(player.originalPlaylist.map((track) => fetchTrackPlayCount(track)));
-      updatePlaylistBadges();
+      if (!window.SITE_API) return;
+      try {
+        const stats = await window.SITE_API.getStats();
+        applySiteStatsToPlayer(stats);
+      } catch {
+        // Keep local fallback if offline
+      }
     }
 
     async function incrementPlayCount(track) {
@@ -854,15 +894,15 @@
       local[storageKey] = (Number(local[storageKey] ?? local[track.url]) || 0) + 1;
       localStorage.setItem('oss_play_counts', JSON.stringify(local));
 
-      if (!key) return;
+      if (!key || !window.SITE_API) return;
       try {
-        const res = await fetch(`${PLAY_COUNT_API}/hit/${PLAY_COUNT_NAMESPACE}/${key}`);
-        if (res.ok) {
-          const data = await res.json();
-          if (typeof data.value === 'number') {
-            sharedPlayCounts[track.url] = data.value;
-          }
-        }
+        const data = await window.SITE_API.recordPlay({
+          countKey: key,
+          title: track.title,
+          artist: track.artist
+        });
+        if (typeof data.plays === 'number') sharedPlayCounts[track.url] = data.plays;
+        if (typeof data.likes === 'number') sharedLikeCounts[track.url] = data.likes;
       } catch {
         // Keep local fallback if offline
       }
@@ -928,7 +968,8 @@
 
     function toggleFavorite(url) {
       if (!playerConfig.enableLikeSystem || !url) return;
-      if (isFavorite(url)) {
+      const removing = isFavorite(url);
+      if (removing) {
         player.favorites = player.favorites.filter((u) => u !== url);
       } else {
         player.favorites.push(url);
@@ -936,6 +977,23 @@
       localStorage.setItem('oss_music_player_favorites', JSON.stringify(player.favorites));
       updateLikeBtn();
       filterPlaylist();
+
+      const track = player.originalPlaylist.find((s) => s.url === url);
+      if (track && window.SITE_API) {
+        const key = getPlayCountKey(track);
+        window.SITE_API.toggleLike({
+          countKey: key,
+          title: track.title,
+          artist: track.artist,
+          action: removing ? 'unlike' : 'like'
+        })
+          .then((data) => {
+            if (typeof data.likes === 'number') sharedLikeCounts[track.url] = data.likes;
+            if (typeof data.plays === 'number') sharedPlayCounts[track.url] = data.plays;
+            updatePlaylistBadges();
+          })
+          .catch(() => {});
+      }
     }
 
     function updateLikeBtn() {
@@ -1459,7 +1517,10 @@
         const isFav = isFavorite(song.url);
         const favClass = isFav ? 'active' : '';
         const favIcon = isFav ? 'fas fa-heart' : 'far fa-heart';
-        const likeIconHtml = playerConfig.enableLikeSystem ? `<i class="${favIcon} fav-icon ${favClass}"></i>` : '';
+        const likeCount = sharedLikeCounts[song.url] || 0;
+        const likeIconHtml = playerConfig.enableLikeSystem
+          ? `<span class="fav-wrap" title="全站红心数: ${likeCount}"><span class="fav-count">${likeCount > 0 ? likeCount : ''}</span><i class="${favIcon} fav-icon ${favClass}"></i></span>`
+          : '';
 
         const isVideo = song.url.toLowerCase().endsWith('.mp4');
         const videoTagHtml = isVideo ? '<span class="video-tag" title="Video File"><i class="fas fa-video"></i></span>' : '';
@@ -1531,7 +1592,7 @@
 
         songEl.addEventListener('click', (e) => {
           if (e.target.classList.contains('drag-handle')) return;
-          if (e.target.classList.contains('fav-icon')) {
+          if (e.target.closest('.fav-wrap')) {
             e.stopPropagation();
             toggleFavorite(song.url);
           } else if (e.target.closest('.queue-icon')) {
@@ -1925,7 +1986,41 @@
       setupKeyboardShortcuts();
       setupMediaSession();
       setupPlaylistButtonProximity();
-      syncAllPlayCounts(true);
+
+      const requestBtn = document.getElementById('request-song-btn');
+      const requestPanel = document.getElementById('request-panel');
+      const requestForm = document.getElementById('request-form');
+      const requestStatus = document.getElementById('request-status');
+      requestBtn?.addEventListener('click', () => {
+        if (!requestPanel) return;
+        const opening = requestPanel.hidden;
+        requestPanel.hidden = !opening;
+        requestBtn.classList.toggle('active', opening);
+      });
+      requestForm?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const titleInput = document.getElementById('request-title');
+        const artistInput = document.getElementById('request-artist');
+        const noteInput = document.getElementById('request-note');
+        const title = titleInput?.value.trim() || '';
+        const artist = artistInput?.value.trim() || '';
+        const note = noteInput?.value.trim() || '';
+        if (!title || !window.SITE_API) return;
+        if (requestStatus) requestStatus.textContent = '提交中…';
+        try {
+          await window.SITE_API.requestSong({ title, artist, note });
+          if (requestStatus) requestStatus.textContent = `已收到点歌：《${title}》`;
+          requestForm.reset();
+        } catch (err) {
+          if (requestStatus) requestStatus.textContent = err.message || '提交失败，请稍后重试';
+        }
+      });
+
+      if (window.SITE_API) {
+        window.SITE_API.onStats(applySiteStatsToPlayer);
+      } else {
+        syncAllPlayCounts(true);
+      }
     }
 
     initializePlayer();

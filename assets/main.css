@@ -105,9 +105,226 @@ p {
   font-size: 18px;
 }
 
+.site-widgets {
+  margin-top: 24px;
+  padding-top: 18px;
+  border-top: 1px solid rgb(255 255 255 / 8%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.site-stats-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  font-size: 13px;
+  color: #a7b0c5;
+}
+
+.site-poke-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border: 1px solid rgb(255 255 255 / 14%);
+  border-radius: 999px;
+  background: rgb(255 255 255 / 5%);
+  color: #f4f6fb;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 140ms ease, background-color 140ms ease, border-color 140ms ease;
+}
+
+.site-poke-btn:hover {
+  background: rgb(139 123 255 / 18%);
+  border-color: rgb(139 123 255 / 50%);
+}
+
+.site-poke-btn.is-popped {
+  animation: poke-pop 260ms ease;
+}
+
+@keyframes poke-pop {
+  0% { transform: scale(1); }
+  50% { transform: scale(1.16); }
+  100% { transform: scale(1); }
+}
+
+.site-activity-line {
+  min-height: 18px;
+  font-size: 12px;
+  color: #828ea8;
+}
+
+.site-gh-toggle-wrap {
+  margin-top: 4px;
+}
+
+.site-gh-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 14px;
+  border: 1px solid rgb(255 255 255 / 12%);
+  border-radius: 999px;
+  background: rgb(255 255 255 / 4%);
+  color: #d6dcef;
+  font-size: 12.5px;
+  cursor: pointer;
+  transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease;
+}
+
+.site-gh-toggle:hover {
+  background: rgb(255 255 255 / 9%);
+  border-color: rgb(139 123 255 / 45%);
+  color: #fff;
+}
+
+.site-gh-chevron {
+  font-size: 10px;
+  transition: transform 180ms ease;
+}
+
+.site-gh-toggle.is-open .site-gh-chevron {
+  transform: rotate(180deg);
+}
+
+.site-gh-panel {
+  width: 100%;
+  margin-top: 6px;
+  text-align: left;
+}
+
+.site-gh-content {
+  padding: 12px;
+  border: 1px solid rgb(255 255 255 / 10%);
+  border-radius: 14px;
+  background: rgb(11 16 32 / 55%);
+  max-height: 290px;
+  overflow-y: auto;
+}
+
+.gh-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 10px;
+  margin-bottom: 10px;
+  border-bottom: 1px solid rgb(255 255 255 / 8%);
+}
+
+.gh-summary div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.gh-summary strong {
+  color: #f4f6fb;
+  font-size: 15px;
+}
+
+.gh-summary span {
+  color: #828ea8;
+  font-size: 11px;
+}
+
+.gh-sparkline {
+  width: 96px;
+  height: 28px;
+  color: var(--accent);
+  flex-shrink: 0;
+}
+
+.gh-repo-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.gh-repo-item {
+  display: block;
+  padding: 9px 10px;
+  border: 1px solid rgb(255 255 255 / 7%);
+  border-radius: 10px;
+  background: rgb(255 255 255 / 3%);
+  text-decoration: none;
+  color: inherit;
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+
+.gh-repo-item:hover {
+  background: rgb(139 123 255 / 10%);
+  border-color: rgb(139 123 255 / 35%);
+}
+
+.gh-repo-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.gh-repo-name {
+  color: #f4f6fb;
+  font-size: 13px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gh-repo-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  color: #a7b0c5;
+  flex-shrink: 0;
+}
+
+.gh-lang {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 8%);
+}
+
+.gh-stars {
+  color: #fbbf24;
+}
+
+.gh-repo-desc {
+  margin-top: 4px;
+  font-size: 12px;
+  color: #9aa5be;
+  line-height: 1.4;
+}
+
+.gh-repo-time {
+  margin-top: 4px;
+  font-size: 11px;
+  color: #6f7c99;
+}
+
+.gh-empty {
+  text-align: center;
+  padding: 16px 8px;
+  color: #828ea8;
+  font-size: 12.5px;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .profile-link {
+  .profile-link,
+  .site-poke-btn,
+  .site-gh-chevron {
     transition: none;
+    animation: none;
   }
 }
 

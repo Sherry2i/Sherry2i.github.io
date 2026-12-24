@@ -1,0 +1,25 @@
+{
+  "Name": "shyi-site-api-orp",
+  "Comment": "Forward viewer geo headers, Origin, and CORS preflight headers without Host or Cookies",
+  "HeadersConfig": {
+    "HeaderBehavior": "whitelist",
+    "Headers": {
+      "Quantity": 7,
+      "Items": [
+        "Origin",
+        "Referer",
+        "User-Agent",
+        "Access-Control-Request-Method",
+        "Access-Control-Request-Headers",
+        "CloudFront-Viewer-Country",
+        "CloudFront-Viewer-City"
+      ]
+    }
+  },
+  "CookiesConfig": {
+    "CookieBehavior": "none"
+  },
+  "QueryStringsConfig": {
+    "QueryStringBehavior": "all"
+  }
+}
