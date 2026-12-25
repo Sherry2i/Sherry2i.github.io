@@ -1,4 +1,4 @@
-/* Radial Emoji Reaction Menu — Vanilla JS (Dark Purple Frosted Glass, Muted by Default)
+/* Radial Emoji Reaction Menu — Vanilla JS (Dark Purple Frosted Glass, Muted, High-FPS)
  * Interaction inspired by Naresh-Khatri/3d-portfolio (MIT License, Copyright (c) 2026 Naresh Khatri).
  */
 (() => {
@@ -18,6 +18,7 @@
   const COOLDOWN_MS = 1800;
   const COOLDOWN_THRESHOLD = 0.7;
   const HINT_STORAGE_KEY = 'shyi_rm_hint_seen';
+  const SPRITE_SIZE = 72;
   const INTERACTIVE_SELECTOR = [
     'a',
     'button',
@@ -41,7 +42,25 @@
   const reducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
   const finePointerQuery = window.matchMedia('(hover: hover) and (pointer: fine)');
 
-  // Dark purple -> accent violet -> luminous lavender ramp
+  // Pre-render emoji glyphs once to offscreen canvases so particles blit via drawImage
+  const emojiSprites = new Map();
+  function getEmojiSprite(emoji) {
+    let sprite = emojiSprites.get(emoji);
+    if (sprite) return sprite;
+    sprite = document.createElement('canvas');
+    sprite.width = SPRITE_SIZE;
+    sprite.height = SPRITE_SIZE;
+    const sctx = sprite.getContext('2d');
+    if (sctx) {
+      sctx.font = '52px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif';
+      sctx.textAlign = 'center';
+      sctx.textBaseline = 'middle';
+      sctx.fillText(emoji, SPRITE_SIZE / 2, SPRITE_SIZE / 2 + 2);
+    }
+    emojiSprites.set(emoji, sprite);
+    return sprite;
+  }
+
   function intensityColor(t) {
     const stops = [
       [95, 80, 201],   // #5f50c9
@@ -57,7 +76,7 @@
     const r = Math.round(a[0] + (b[0] - a[0]) * local);
     const g = Math.round(a[1] + (b[1] - a[1]) * local);
     const bl = Math.round(a[2] + (b[2] - a[2]) * local);
-    return { r, g, b, css: `rgb(${r}, ${g}, ${bl})` };
+    return `rgb(${r}, ${g}, ${bl})`;
   }
 
   function intensityLabel(t) {
@@ -80,13 +99,11 @@
   function init() {
     if (document.getElementById('rm-layer')) return;
 
-    // Layer container
     const layer = document.createElement('div');
     layer.id = 'rm-layer';
     layer.className = 'rm-layer';
     layer.setAttribute('aria-hidden', 'true');
 
-    // Menu root
     const menu = document.createElement('div');
     menu.className = 'rm-menu';
     menu.hidden = true;
@@ -140,7 +157,6 @@
 
     menu.append(chargeAura, center, intensityEl, ...itemNodes);
 
-    // Cooldown ring SVG
     const cooldownWrap = document.createElement('div');
     cooldownWrap.className = 'rm-cooldown';
     cooldownWrap.innerHTML =
@@ -150,7 +166,6 @@
     cooldownCircle.style.strokeDasharray = `${circumference}`;
     cooldownCircle.style.strokeDashoffset = `${circumference}`;
 
-    // One-time subtle desktop hint
     const hint = document.createElement('div');
     hint.className = 'rm-hint';
     hint.innerHTML = '<span>右键空白处发送表情</span><span aria-hidden="true">✨</span>';
@@ -163,6 +178,7 @@
     let ctx = null;
     let particles = [];
     let confettiRaf = 0;
+    let lastTick = 0;
 
     function ensureCanvas() {
       if (canvas) return canvas;
@@ -170,41 +186,43 @@
       canvas.className = 'rm-confetti-canvas';
       canvas.setAttribute('aria-hidden', 'true');
       document.body.append(canvas);
-      ctx = canvas.getContext('2d');
+      ctx = canvas.getContext('2d', { alpha: true });
       resizeCanvas();
-      window.addEventListener('resize', resizeCanvas);
+      window.addEventListener('resize', resizeCanvas, { passive: true });
       return canvas;
     }
 
+    let canvasDpr = 1;
     function resizeCanvas() {
       if (!canvas || !ctx) return;
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      canvas.width = Math.floor(window.innerWidth * dpr);
-      canvas.height = Math.floor(window.innerHeight * dpr);
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      canvasDpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      canvas.width = Math.floor(window.innerWidth * canvasDpr);
+      canvas.height = Math.floor(window.innerHeight * canvasDpr);
+      ctx.setTransform(canvasDpr, 0, 0, canvasDpr, 0, 0);
     }
 
     function spawnConfetti(x, y, emoji, intensity) {
       if (reducedMotionQuery.matches) return;
       ensureCanvas();
-      const count = Math.min(68, Math.round(12 + intensity * 52));
+      const sprite = getEmojiSprite(emoji);
+      const count = Math.min(54, Math.round(10 + intensity * 40));
       for (let i = 0; i < count; i += 1) {
         const angle = Math.random() * Math.PI * 2;
-        const speed = 130 + Math.random() * (210 + intensity * 380);
-        const upwardBias = -120 - intensity * 140;
+        const speed = 130 + Math.random() * (200 + intensity * 350);
+        const upwardBias = -120 - intensity * 130;
         particles.push({
           x,
           y,
           vx: Math.cos(angle) * speed * (0.55 + Math.random() * 0.55),
           vy: Math.sin(angle) * speed * 0.72 + upwardBias,
-          gravity: 520 + Math.random() * 260,
+          gravity: 520 + Math.random() * 240,
           drag: 0.985 - Math.random() * 0.01,
-          size: 16 + Math.random() * (14 + intensity * 20),
+          size: 18 + Math.random() * (14 + intensity * 18),
           rotation: (Math.random() - 0.5) * 0.6,
-          vr: (Math.random() - 0.5) * 6,
-          emoji,
+          vr: (Math.random() - 0.5) * 5.5,
+          sprite,
           life: 0,
-          maxLife: 1.0 + Math.random() * (0.65 + intensity * 0.55)
+          maxLife: 0.95 + Math.random() * (0.55 + intensity * 0.45)
         });
       }
       if (!confettiRaf) {
@@ -213,11 +231,11 @@
       }
     }
 
-    let lastTick = 0;
     function stepConfetti(now) {
       const dt = Math.min(0.05, Math.max(0.001, (now - lastTick) / 1000));
       lastTick = now;
 
+      ctx.setTransform(canvasDpr, 0, 0, canvasDpr, 0, 0);
       ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
       const alive = [];
       for (let i = 0; i < particles.length; i += 1) {
@@ -232,20 +250,19 @@
         p.rotation += p.vr * dt;
 
         const progress = p.life / p.maxLife;
-        const alpha = progress < 0.62 ? 1 : Math.max(0, 1 - (progress - 0.62) / 0.38);
+        const alpha = progress < 0.6 ? 1 : Math.max(0, 1 - (progress - 0.6) / 0.4);
+        const half = p.size / 2;
+        const cos = Math.cos(p.rotation) * canvasDpr;
+        const sin = Math.sin(p.rotation) * canvasDpr;
 
-        ctx.save();
         ctx.globalAlpha = alpha;
-        ctx.translate(p.x, p.y);
-        ctx.rotate(p.rotation);
-        ctx.font = `${p.size.toFixed(1)}px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif`;
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(p.emoji, 0, 0);
-        ctx.restore();
+        ctx.setTransform(cos, sin, -sin, cos, p.x * canvasDpr, p.y * canvasDpr);
+        ctx.drawImage(p.sprite, -half, -half, p.size, p.size);
 
         alive.push(p);
       }
+      ctx.setTransform(canvasDpr, 0, 0, canvasDpr, 0, 0);
+      ctx.globalAlpha = 1;
 
       particles = alive;
       if (particles.length > 0) {
@@ -256,57 +273,51 @@
       }
     }
 
-    // Subtle GPU-friendly shake on <main> (avoids shifting fixed music player)
-    let shakeTimer = 0;
     function shakeCard(intensity) {
       if (reducedMotionQuery.matches) return;
       const card = document.querySelector('main');
       if (!card) return;
-      if (shakeTimer) clearTimeout(shakeTimer);
-      const m = 0.8 + intensity * 2.8;
+      const m = 0.8 + intensity * 2.4;
       card.animate(
         [
           { transform: 'translate3d(0, 0, 0)' },
           { transform: `translate3d(${(1.2 * m).toFixed(2)}px, ${(-0.7 * m).toFixed(2)}px, 0)` },
-          { transform: `translate3d(${(-0.9 * m).toFixed(2)}px, ${(0.55 * m).toFixed(2)}px, 0)` },
-          { transform: `translate3d(${(0.4 * m).toFixed(2)}px, ${(-0.25 * m).toFixed(2)}px, 0)` },
+          { transform: `translate3d(${(-0.9 * m).toFixed(2)}px, ${(0.5 * m).toFixed(2)}px, 0)` },
+          { transform: `translate3d(${(0.35 * m).toFixed(2)}px, ${(-0.2 * m).toFixed(2)}px, 0)` },
           { transform: 'translate3d(0, 0, 0)' }
         ],
-        { duration: 260, easing: 'ease-out' }
+        { duration: 240, easing: 'ease-out' }
       );
-      shakeTimer = setTimeout(() => {
-        shakeTimer = 0;
-      }, 280);
     }
 
     function spawnShockwave(x, y, emoji, intensity) {
       if (reducedMotionQuery.matches) return;
-      const scale = 0.5 + intensity * 0.85;
+      const scale = 0.5 + intensity * 0.78;
       const wrap = document.createElement('div');
       wrap.className = 'rm-shockwave';
       wrap.style.left = `${x}px`;
       wrap.style.top = `${y}px`;
-      wrap.style.setProperty('--rm-emoji-end-scale', (1.9 + intensity * 1.9).toFixed(2));
+      wrap.style.setProperty('--rm-emoji-end-scale', (1.85 + intensity * 1.75).toFixed(2));
 
       const outer = document.createElement('div');
       outer.className = 'rm-ring rm-ring--outer';
-      outer.style.width = `${280 * scale}px`;
-      outer.style.height = `${280 * scale}px`;
+      outer.style.width = `${260 * scale}px`;
+      outer.style.height = `${260 * scale}px`;
 
       const mid = document.createElement('div');
       mid.className = 'rm-ring rm-ring--mid';
-      mid.style.width = `${190 * scale}px`;
-      mid.style.height = `${190 * scale}px`;
+      mid.style.width = `${178 * scale}px`;
+      mid.style.height = `${178 * scale}px`;
 
       const inner = document.createElement('div');
       inner.className = 'rm-ring rm-ring--inner';
-      inner.style.width = `${112 * scale}px`;
-      inner.style.height = `${112 * scale}px`;
+      inner.style.width = `${106 * scale}px`;
+      inner.style.height = `${106 * scale}px`;
 
       const glow = document.createElement('div');
       glow.className = 'rm-flash-glow';
-      glow.style.width = `${120 * scale}px`;
-      glow.style.height = `${120 * scale}px`;
+      glow.style.width = `${112 * scale}px`;
+      glow.style.height = `${112 * scale}px`;
 
       const flash = document.createElement('div');
       flash.className = 'rm-flash-emoji';
@@ -317,16 +328,20 @@
 
       setTimeout(() => {
         wrap.remove();
-      }, 1450);
+      }, 1250);
     }
 
-    // Menu state
+    // Menu state + rAF-batched pointer updates
     let isOpen = false;
     let isDisabled = false;
     let suppressContextMenu = false;
     let origin = { x: 0, y: 0 };
+    let pointerX = 0;
+    let pointerY = 0;
+    let moveRaf = 0;
     let activeIndex = -1;
     let intensity = 0;
+    let lastLabel = '';
     let cooldownStart = 0;
     let cooldownEnd = 0;
     let cooldownRaf = 0;
@@ -343,8 +358,8 @@
         }
         const tx = Number(node.dataset.tx);
         const ty = Number(node.dataset.ty);
-        const s = isActive ? 1.22 : 1;
-        node.style.opacity = isDisabled ? '0.65' : '1';
+        const s = isActive ? 1.2 : 1;
+        node.style.opacity = isDisabled ? '0.62' : '1';
         node.style.transform = `translate3d(${tx.toFixed(2)}px, ${ty.toFixed(2)}px, 0) scale(${s})`;
       });
     }
@@ -355,25 +370,53 @@
         intensityEl.style.opacity = '0';
         return;
       }
-      const c = intensityColor(t);
-      const size = 46 + t * 116;
-      chargeAura.style.width = `${size}px`;
-      chargeAura.style.height = `${size}px`;
-      chargeAura.style.opacity = String(0.14 + t * 0.42);
-      chargeAura.style.background = `radial-gradient(circle, rgba(${c.r}, ${c.g}, ${c.b}, 0.28) 0%, transparent 70%)`;
-      chargeAura.style.border = `1.5px solid rgba(${c.r}, ${c.g}, ${c.b}, 0.42)`;
 
-      const dotSize = 8 + t * 11;
-      centerDot.style.width = `${dotSize}px`;
-      centerDot.style.height = `${dotSize}px`;
-      centerDot.style.background = c.css;
-      centerDot.style.boxShadow = `0 0 ${8 + t * 14}px rgba(${c.r}, ${c.g}, ${c.b}, 0.72)`;
+      const auraScale = 0.29 + t * 0.71;
+      chargeAura.style.transform = `scale(${auraScale.toFixed(3)})`;
+      chargeAura.style.opacity = (0.14 + t * 0.44).toFixed(3);
 
-      const text = intensityLabel(t);
-      intensityEl.textContent = text;
-      intensityEl.style.opacity = text ? '1' : '0';
-      intensityEl.style.color = c.css;
-      intensityEl.style.textShadow = t >= 0.95 ? `0 0 10px rgba(${c.r}, ${c.g}, ${c.b}, 0.65)` : 'none';
+      const dotScale = 0.44 + t * 0.56;
+      centerDot.style.transform = `scale(${dotScale.toFixed(3)})`;
+      centerDot.style.backgroundColor = intensityColor(t);
+
+      const label = intensityLabel(t);
+      if (label !== lastLabel) {
+        lastLabel = label;
+        intensityEl.textContent = label;
+        intensityEl.style.opacity = label ? '1' : '0';
+      }
+      if (label) {
+        intensityEl.style.color = intensityColor(t);
+      }
+    }
+
+    function flushPointerMove() {
+      moveRaf = 0;
+      if (!isOpen || isDisabled) return;
+      const dx = pointerX - origin.x;
+      const dy = pointerY - origin.y;
+      const dist = Math.hypot(dx, dy);
+
+      if (dist < DEAD_ZONE) {
+        intensity = 0;
+        if (activeIndex !== -1) {
+          activeIndex = -1;
+          applyItemPositions(true);
+        }
+        updateIntensityVisuals(0);
+        return;
+      }
+
+      intensity = Math.min(1, (dist - DEAD_ZONE) / (MAX_INTENSITY_DIST - DEAD_ZONE));
+      updateIntensityVisuals(intensity);
+
+      const angleDeg = (Math.atan2(dy, dx) * 180) / Math.PI;
+      const normalized = ((angleDeg + 90) % 360 + 360) % 360;
+      const nextIndex = Math.floor(normalized / (360 / MENU_ITEMS.length));
+      if (nextIndex !== activeIndex) {
+        activeIndex = nextIndex;
+        applyItemPositions(true);
+      }
     }
 
     function tickCooldown() {
@@ -408,10 +451,13 @@
       }
       dismissHintPermanently();
       origin = clampOrigin(clientX, clientY);
+      pointerX = clientX;
+      pointerY = clientY;
       isOpen = true;
       isDisabled = Date.now() < cooldownEnd;
       activeIndex = -1;
       intensity = 0;
+      lastLabel = '';
 
       menu.hidden = false;
       menu.style.left = `${origin.x}px`;
@@ -419,8 +465,8 @@
       menu.classList.toggle('is-disabled', isDisabled);
       centerDot.style.display = isDisabled ? 'none' : 'block';
       bannedIcon.style.display = isDisabled ? 'block' : 'none';
+      intensityEl.textContent = '';
 
-      // Trigger entry transition on next frame
       requestAnimationFrame(() => {
         if (!isOpen) return;
         menu.classList.add('is-open');
@@ -430,11 +476,16 @@
     }
 
     function closeMenu() {
+      if (moveRaf) {
+        cancelAnimationFrame(moveRaf);
+        moveRaf = 0;
+      }
       if (!isOpen) return;
       isOpen = false;
       isDisabled = false;
       activeIndex = -1;
       intensity = 0;
+      lastLabel = '';
       menu.classList.remove('is-open', 'is-disabled');
       chargeAura.style.opacity = '0';
       intensityEl.style.opacity = '0';
@@ -442,7 +493,7 @@
       closeTimer = setTimeout(() => {
         if (!isOpen) menu.hidden = true;
         closeTimer = 0;
-      }, 220);
+      }, 210);
     }
 
     function fireReaction(item, x, y, int) {
@@ -457,7 +508,6 @@
       }
     }
 
-    // Event listeners
     document.addEventListener('mousedown', (e) => {
       if (e.button !== 2) return;
       const target = e.target;
@@ -467,36 +517,23 @@
       openMenu(e.clientX, e.clientY);
     });
 
-    document.addEventListener('mousemove', (e) => {
-      if (!isOpen || isDisabled) return;
-      const dx = e.clientX - origin.x;
-      const dy = e.clientY - origin.y;
-      const dist = Math.hypot(dx, dy);
-
-      if (dist < DEAD_ZONE) {
-        intensity = 0;
-        if (activeIndex !== -1) {
-          activeIndex = -1;
-          applyItemPositions(true);
-        }
-        updateIntensityVisuals(0);
-        return;
-      }
-
-      intensity = Math.min(1, (dist - DEAD_ZONE) / (MAX_INTENSITY_DIST - DEAD_ZONE));
-      updateIntensityVisuals(intensity);
-
-      const angleDeg = (Math.atan2(dy, dx) * 180) / Math.PI;
-      const normalized = ((angleDeg + 90) % 360 + 360) % 360;
-      const nextIndex = Math.floor(normalized / (360 / MENU_ITEMS.length));
-      if (nextIndex !== activeIndex) {
-        activeIndex = nextIndex;
-        applyItemPositions(true);
-      }
-    });
+    document.addEventListener(
+      'mousemove',
+      (e) => {
+        if (!isOpen || isDisabled) return;
+        pointerX = e.clientX;
+        pointerY = e.clientY;
+        if (!moveRaf) moveRaf = requestAnimationFrame(flushPointerMove);
+      },
+      { passive: true }
+    );
 
     document.addEventListener('mouseup', (e) => {
       if (!isOpen) return;
+      if (moveRaf) {
+        cancelAnimationFrame(moveRaf);
+        flushPointerMove();
+      }
       if (e.button === 2 && !isDisabled && activeIndex >= 0) {
         const item = MENU_ITEMS[activeIndex];
         fireReaction(item, e.clientX, e.clientY, intensity);
@@ -525,7 +562,6 @@
       }
     });
 
-    // Show gentle one-time hint on desktop after 8s
     let seen = false;
     try {
       seen = Boolean(localStorage.getItem(HINT_STORAGE_KEY));

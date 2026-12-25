@@ -1,4 +1,4 @@
-/* Radial Emoji Reaction Menu — Dark Purple Frosted Glass
+/* Radial Emoji Reaction Menu — Dark Purple Frosted Glass (Compositor-Friendly)
  * Interaction inspired by Naresh-Khatri/3d-portfolio (MIT License, Copyright (c) 2026 Naresh Khatri).
  */
 
@@ -25,12 +25,20 @@
   pointer-events: none;
 }
 
+/* Fixed size + transform: scale() avoids layout reflow during mouse drags */
 .rm-charge-aura {
   position: absolute;
+  left: -80px;
+  top: -80px;
+  width: 160px;
+  height: 160px;
   border-radius: 50%;
-  transform: translate(-50%, -50%);
+  background: radial-gradient(circle, rgb(139 123 255 / 32%) 0%, rgb(139 123 255 / 8%) 48%, transparent 72%);
+  border: 1.5px solid rgb(185 170 255 / 42%);
+  transform: scale(0.3);
+  opacity: 0;
   pointer-events: none;
-  will-change: width, height, opacity;
+  will-change: transform, opacity;
 }
 
 .rm-center {
@@ -43,16 +51,17 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgb(16 21 40 / 80%);
-  border: 1px solid rgb(167 153 255 / 26%);
+  background: linear-gradient(145deg, rgb(28 34 62 / 90%), rgb(14 19 38 / 86%));
+  border: 1px solid rgb(167 153 255 / 32%);
   box-shadow:
-    0 12px 32px rgb(0 0 0 / 45%),
-    inset 0 1px 0 rgb(255 255 255 / 12%);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
+    0 10px 26px rgb(0 0 0 / 42%),
+    inset 0 1px 0 rgb(255 255 255 / 14%);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   opacity: 0;
   transform: scale(0.45);
-  transition: transform 190ms cubic-bezier(0.22, 1, 0.36, 1), opacity 150ms ease;
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), opacity 140ms ease;
+  will-change: transform, opacity;
 }
 
 .rm-menu.is-open .rm-center {
@@ -61,15 +70,16 @@
 }
 
 .rm-center-dot {
-  width: 8px;
-  height: 8px;
+  width: 18px;
+  height: 18px;
   border-radius: 50%;
   background: #8b7bff;
-  box-shadow: 0 0 10px rgb(139 123 255 / 50%);
+  transform: scale(0.45);
+  will-change: transform, background-color;
 }
 
 .rm-banned-icon {
-  color: rgb(206 198 255 / 55%);
+  color: rgb(206 198 255 / 58%);
   display: block;
 }
 
@@ -80,8 +90,8 @@
   transform: translateX(-50%);
   padding: 2px 7px;
   border-radius: 999px;
-  background: rgb(13 18 36 / 78%);
-  border: 1px solid rgb(139 123 255 / 22%);
+  background: rgb(14 19 38 / 90%);
+  border: 1px solid rgb(139 123 255 / 28%);
   font-family: "Space Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 10.5px;
   font-weight: 700;
@@ -90,9 +100,7 @@
   white-space: nowrap;
   color: #c9bfff;
   opacity: 0;
-  transition: opacity 110ms ease;
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+  transition: opacity 100ms ease;
 }
 
 .rm-item {
@@ -106,11 +114,12 @@
   opacity: 0;
   transform: translate3d(0, 0, 0) scale(0.35);
   transition:
-    transform 240ms cubic-bezier(0.22, 1.25, 0.36, 1),
-    opacity 150ms ease;
+    transform 210ms cubic-bezier(0.22, 1.2, 0.36, 1),
+    opacity 130ms ease;
   will-change: transform, opacity;
 }
 
+/* Layered translucent glass gradient (no per-item backdrop-filter re-blur during motion) */
 .rm-item-face {
   position: relative;
   width: 100%;
@@ -119,65 +128,59 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgb(18 24 46 / 74%);
-  border: 1px solid rgb(167 153 255 / 22%);
+  background: linear-gradient(155deg, rgb(42 46 84 / 88%) 0%, rgb(18 22 44 / 90%) 55%, rgb(12 16 34 / 92%) 100%);
+  border: 1px solid rgb(176 162 255 / 28%);
   box-shadow:
-    0 10px 26px rgb(0 0 0 / 38%),
-    inset 0 1px 0 rgb(255 255 255 / 10%);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
+    0 8px 20px rgb(0 0 0 / 38%),
+    inset 0 1px 0 rgb(255 255 255 / 16%);
   transition:
-    background 150ms ease,
-    border-color 150ms ease,
-    box-shadow 150ms ease,
-    filter 150ms ease;
+    background 130ms ease,
+    border-color 130ms ease,
+    box-shadow 130ms ease,
+    opacity 130ms ease;
 }
 
 .rm-emoji {
   font-size: 22px;
   line-height: 1;
-  filter: drop-shadow(0 2px 4px rgb(0 0 0 / 28%));
 }
 
 .rm-item.is-active .rm-item-face {
-  background: linear-gradient(145deg, rgb(146 130 255 / 92%), rgb(90 70 212 / 90%));
-  border-color: rgb(225 218 255 / 78%);
+  background: linear-gradient(145deg, rgb(146 130 255 / 95%), rgb(90 70 212 / 94%));
+  border-color: rgb(225 218 255 / 82%);
   box-shadow:
-    0 0 22px rgb(139 123 255 / 55%),
-    0 12px 28px rgb(0 0 0 / 44%),
-    inset 0 1px 0 rgb(255 255 255 / 32%);
+    0 0 18px rgb(139 123 255 / 52%),
+    0 10px 24px rgb(0 0 0 / 42%),
+    inset 0 1px 0 rgb(255 255 255 / 34%);
 }
 
 .rm-item-label {
   position: absolute;
   top: 58px;
   left: 50%;
-  transform: translateX(-50%) translateY(4px);
+  transform: translate3d(-50%, 4px, 0);
   padding: 2px 8px;
   border-radius: 999px;
-  background: rgb(13 18 36 / 84%);
-  border: 1px solid rgb(167 153 255 / 28%);
+  background: rgb(14 19 38 / 92%);
+  border: 1px solid rgb(167 153 255 / 30%);
   color: #f0edff;
   font-size: 11px;
   line-height: 1.4;
   white-space: nowrap;
   opacity: 0;
   pointer-events: none;
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  transition: opacity 130ms ease, transform 150ms ease;
+  transition: opacity 120ms ease, transform 140ms ease;
 }
 
 .rm-item.is-active .rm-item-label {
   opacity: 1;
-  transform: translateX(-50%) translateY(0);
+  transform: translate3d(-50%, 0, 0);
 }
 
 .rm-menu.is-disabled .rm-item-face {
-  background: rgb(18 22 38 / 58%);
-  border-color: rgb(255 255 255 / 10%);
-  filter: grayscale(0.75);
-  opacity: 0.48;
+  background: rgb(20 24 42 / 72%);
+  border-color: rgb(255 255 255 / 12%);
+  opacity: 0.42;
 }
 
 .rm-cooldown {
@@ -188,11 +191,11 @@
   margin-top: -27px;
   pointer-events: none;
   opacity: 0;
-  transition: opacity 180ms ease;
+  transition: opacity 160ms ease;
   z-index: 9996;
 }
 
-/* Shockwave bursts */
+/* Shockwave bursts (pure transform + opacity on GPU) */
 .rm-shockwave {
   position: fixed;
   width: 0;
@@ -210,28 +213,25 @@
   transform: translate(-50%, -50%) scale(0);
   opacity: 0;
   pointer-events: none;
+  will-change: transform, opacity;
 }
 
 .rm-ring--outer {
   border-width: 2.5px;
-  border-color: rgb(156 140 255 / 90%);
-  box-shadow:
-    0 0 32px rgb(139 123 255 / 45%),
-    inset 0 0 26px rgb(139 123 255 / 20%);
-  animation: rm-ring-expand 1.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  border-color: rgb(156 140 255 / 88%);
+  animation: rm-ring-expand 1.05s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 .rm-ring--mid {
   border-width: 2px;
-  border-color: rgb(194 182 255 / 78%);
-  box-shadow: 0 0 20px rgb(139 123 255 / 35%);
-  animation: rm-ring-expand 0.98s cubic-bezier(0.16, 1, 0.3, 1) 0.08s forwards;
+  border-color: rgb(194 182 255 / 74%);
+  animation: rm-ring-expand 0.84s cubic-bezier(0.16, 1, 0.3, 1) 0.06s forwards;
 }
 
 .rm-ring--inner {
   border-width: 1.5px;
-  border-color: rgb(232 226 255 / 72%);
-  animation: rm-ring-expand 0.72s cubic-bezier(0.16, 1, 0.3, 1) 0.14s forwards;
+  border-color: rgb(232 226 255 / 68%);
+  animation: rm-ring-expand 0.62s cubic-bezier(0.16, 1, 0.3, 1) 0.11s forwards;
 }
 
 .rm-flash-glow {
@@ -239,9 +239,10 @@
   left: 0;
   top: 0;
   border-radius: 50%;
-  background: radial-gradient(circle, rgb(185 170 255 / 62%) 0%, rgb(139 123 255 / 18%) 48%, transparent 72%);
-  transform: translate(-50%, -50%) scale(0);
-  animation: rm-glow-burst 0.65s ease-out forwards;
+  background: radial-gradient(circle, rgb(185 170 255 / 55%) 0%, rgb(139 123 255 / 16%) 48%, transparent 72%);
+  transform: translate(-50%, -50%) scale(0.1);
+  animation: rm-glow-burst 0.55s ease-out forwards;
+  will-change: transform, opacity;
 }
 
 .rm-flash-emoji {
@@ -250,15 +251,15 @@
   top: 0;
   font-size: 36px;
   line-height: 1;
-  transform: translate(-50%, -50%) scale(0.3);
-  filter: drop-shadow(0 0 14px rgb(139 123 255 / 55%));
-  animation: rm-emoji-flash 0.95s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  transform: translate(-50%, -50%) scale(0.35);
+  animation: rm-emoji-flash 0.78s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: transform, opacity;
 }
 
 @keyframes rm-ring-expand {
   0% {
     transform: translate(-50%, -50%) scale(0);
-    opacity: 0.92;
+    opacity: 0.9;
   }
   100% {
     transform: translate(-50%, -50%) scale(1);
@@ -286,7 +287,7 @@
     opacity: 0.95;
   }
   100% {
-    transform: translate(-50%, -50%) scale(var(--rm-emoji-end-scale, 2.2));
+    transform: translate(-50%, -50%) scale(var(--rm-emoji-end-scale, 2.1));
     opacity: 0;
   }
 }
@@ -302,17 +303,15 @@
   gap: 7px;
   padding: 7px 14px;
   border-radius: 999px;
-  background: rgb(16 21 40 / 78%);
-  border: 1px solid rgb(167 153 255 / 22%);
-  box-shadow: 0 10px 28px rgb(0 0 0 / 32%);
-  color: rgb(224 220 255 / 86%);
+  background: rgb(16 21 40 / 88%);
+  border: 1px solid rgb(167 153 255 / 26%);
+  box-shadow: 0 10px 24px rgb(0 0 0 / 32%);
+  color: rgb(224 220 255 / 88%);
   font-size: 12.5px;
   pointer-events: none;
   opacity: 0;
   z-index: 90;
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  transition: opacity 280ms ease, transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: opacity 260ms ease, transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .rm-hint.is-visible {
