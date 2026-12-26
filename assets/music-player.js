@@ -4,15 +4,10 @@
     const root = document.getElementById('music-player-root') || document.body;
     if (document.getElementById('music-player')) return;
 
-    const ua = navigator.userAgent || '';
-    // QQ/WeChat/TBS/MiBrowser/UC/Quark customized media pipelines often wedge at 0:00
-    // on track switch when <audio> uses crossorigin + createMediaElementSource.
-    const isRestrictedAudioEnv = /MQQBrowser|QQ\/|MicroMessenger|MiuiBrowser|TBS\/|UCBrowser|Quark/i.test(ua);
-
     root.innerHTML = `
       <div id="music-player" class="player-hidden">
         <div class="player-body">
-          <audio id="audio-player" ${isRestrictedAudioEnv ? '' : 'crossorigin="anonymous" '}preload="auto"></audio>
+          <video id="audio-player" crossorigin="anonymous" playsinline></video>
           <div class="player-bg-wrapper">
             <div id="player-album-bg"></div>
           </div>
@@ -300,90 +295,6 @@
     let animationFrameId = null;
     let cachedGradient = null;
     let cachedGradKey = '';
-    let loadRequestToken = 0;
-    let lastAudioProgressAt = 0;
-    let lastSeenAudioTime = -1;
-    let activeBlobUrl = '';
-    let activeBlobTrackUrl = '';
-    let blobFallbackAbort = null;
-    let blobFallbackAttemptedForToken = -1;
-    let wantPlay = false;
-
-    function getMimeForUrl(url) {
-      if (/\.mp3(?:[?#]|$)/i.test(url)) return 'audio/mpeg';
-      if (/\.flac(?:[?#]|$)/i.test(url)) return 'audio/flac';
-      if (/\.ogg(?:[?#]|$)/i.test(url)) return 'audio/ogg';
-      if (/\.m4a(?:[?#]|$)/i.test(url)) return 'audio/mp4';
-      if (/\.wav(?:[?#]|$)/i.test(url)) return 'audio/wav';
-      return '';
-    }
-
-    function clearActiveBlobFallback() {
-      if (blobFallbackAbort) {
-        try { blobFallbackAbort.abort(); } catch {}
-        blobFallbackAbort = null;
-      }
-      if (activeBlobUrl) {
-        try { URL.revokeObjectURL(activeBlobUrl); } catch {}
-        activeBlobUrl = '';
-        activeBlobTrackUrl = '';
-      }
-    }
-
-    async function tryBlobFallback(track, token, ext, initialErrMsg) {
-      if (!track || !track.url || token !== loadRequestToken) return;
-      blobFallbackAttemptedForToken = token;
-      clearActiveBlobFallback();
-
-      const mime = getMimeForUrl(track.url);
-      const canPlay = mime ? (player.audio.canPlayType(mime) || 'no') : '?';
-      const ctrl = new AbortController();
-      blobFallbackAbort = ctrl;
-      player.dom.player?.classList.add('buffering');
-      showToast(`兼容重试 (${ext})`, `下载播放中… can:${canPlay}`);
-
-      try {
-        const res = await fetch(track.url, { signal: ctrl.signal });
-        if (token !== loadRequestToken) return;
-        const ct = (res.headers.get('content-type') || '').split(';')[0].trim();
-        if (!res.ok) {
-          player.dom.player?.classList.remove('buffering');
-          showToast(`失败 (HTTP ${res.status} · ${ext})`, ct || initialErrMsg || '请求被拒绝');
-          return;
-        }
-        if (ct.includes('text/html') || ct.includes('application/json')) {
-          player.dom.player?.classList.remove('buffering');
-          showToast(`失败 (非音频 · ${ext})`, ct);
-          return;
-        }
-        const rawBlob = await res.blob();
-        if (token !== loadRequestToken) return;
-        const typedBlob = mime && !rawBlob.type ? new Blob([rawBlob], { type: mime }) : rawBlob;
-        const blobUrl = URL.createObjectURL(typedBlob);
-        activeBlobUrl = blobUrl;
-        activeBlobTrackUrl = track.url;
-        lastAudioProgressAt = 0;
-        lastSeenAudioTime = -1;
-        if (isRestrictedAudioEnv) {
-          replaceAudioElement(blobUrl);
-        } else {
-          player.audio.pause();
-          player.audio.src = blobUrl;
-        }
-        await player.audio.play().catch((e) => {
-          if (token !== loadRequestToken) return;
-          if (e && e.name === 'AbortError') return;
-          player.dom.player?.classList.remove('buffering');
-          showToast(`blob播放失败 (${ext} · can:${canPlay})`, e?.message || '请再点一次播放');
-        });
-      } catch (e) {
-        if (token !== loadRequestToken || (e && e.name === 'AbortError')) return;
-        player.dom.player?.classList.remove('buffering');
-        showToast(`兼容下载失败 (${ext})`, e?.message || initialErrMsg || '网络异常');
-      } finally {
-        if (blobFallbackAbort === ctrl) blobFallbackAbort = null;
-      }
-    }
 
     function applyTheme(themeName) {
       const resolvedName = playerConfig.themes[themeName] ? themeName : playerConfig.defaultTheme;
@@ -461,7 +372,7 @@
     }
 
     function initAudioContext() {
-      if (!playerConfig.enableVisualizer || player.audioContext || isRestrictedAudioEnv) return;
+      if (!playerConfig.enableVisualizer || player.audioContext) return;
       try {
         player.audioContext = new (window.AudioContext || window.webkitAudioContext)();
         player.sourceNode = player.audioContext.createMediaElementSource(player.audio);
@@ -496,8 +407,7 @@
       }
 
       animationFrameId = requestAnimationFrame(drawVisualizer);
-      const hasRealAnalyser = Boolean(player.analyserNode && player.dataArray);
-      if (!hasRealAnalyser && !isRestrictedAudioEnv) return;
+      if (!player.analyserNode || !player.dataArray) return;
 
       const canvas = player.dom.visualizerCanvas;
       if (!canvas || !canvas.parentElement) return;
@@ -515,12 +425,8 @@
       const ctx = canvas.getContext('2d');
       ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-      let bufferLength = 0;
-      if (hasRealAnalyser) {
-        player.analyserNode.getByteFrequencyData(player.dataArray);
-        bufferLength = player.dataArray.length;
-      }
-      const nowSec = performance.now() / 1000;
+      player.analyserNode.getByteFrequencyData(player.dataArray);
+      const bufferLength = player.dataArray.length;
       const isSmall = player.dom.toggleBtn && canvas.parentElement === player.dom.toggleBtn;
       const numBars = isSmall ? 14 : 48;
       const barsPerSide = numBars / 2;
@@ -548,31 +454,14 @@
       ctx.beginPath();
 
       for (let i = 0; i < barsPerSide; i++) {
-        let targetHeight = 2;
-        if (hasRealAnalyser) {
-          const startFreq = Math.floor((i / barsPerSide) * (bufferLength * 0.6));
-          const endFreq = Math.max(startFreq + 1, Math.floor(((i + 1) / barsPerSide) * (bufferLength * 0.6)));
-          let total = 0;
-          for (let f = startFreq; f < endFreq; f++) {
-            total += player.dataArray[f];
-          }
-          const avg = total / (endFreq - startFreq);
-          targetHeight = (avg / 255) * (canvas.height * 0.7);
-        } else if (
-          !player.audio.paused &&
-          lastAudioProgressAt > 0 &&
-          Date.now() - lastAudioProgressAt < 1000
-        ) {
-          // Gentle procedural visualizer fallback only while playback time is genuinely advancing.
-          const phase = i * 0.42;
-          const wave =
-            0.48 +
-            0.28 * Math.sin(nowSec * 3.8 + phase) +
-            0.18 * Math.sin(nowSec * 6.3 - phase * 1.4) +
-            0.06 * Math.sin(nowSec * 11.1 + i);
-          const falloff = 1 - (i / barsPerSide) * 0.45;
-          targetHeight = Math.max(0.08, wave * falloff) * (canvas.height * 0.56);
+        const startFreq = Math.floor((i / barsPerSide) * (bufferLength * 0.6));
+        const endFreq = Math.max(startFreq + 1, Math.floor(((i + 1) / barsPerSide) * (bufferLength * 0.6)));
+        let total = 0;
+        for (let f = startFreq; f < endFreq; f++) {
+          total += player.dataArray[f];
         }
+        const avg = total / (endFreq - startFreq);
+        const targetHeight = (avg / 255) * (canvas.height * 0.7);
         let currentHeight = lastBarHeights[i] || 0;
 
         if (currentHeight < targetHeight) {
@@ -785,8 +674,7 @@
     }
 
     function fetchEmbeddedCoverBytes(url, rangeEnd) {
-      // Avoid CORS/no-CORS Range cache collisions with <audio> in mobile WebViews.
-      return fetch(url, { headers: { Range: `bytes=0-${rangeEnd}` }, cache: 'no-store' }).then((res) =>
+      return fetch(url, { headers: { Range: `bytes=0-${rangeEnd}` } }).then((res) =>
         res.ok ? res.arrayBuffer() : null
       );
     }
@@ -1176,34 +1064,22 @@
         player.dom.albumBg.style.backgroundImage = initialArt ? `url(${initialArt})` : '';
       }
 
+      if (!initialArt) {
+        resolveEmbeddedCover(trackToLoad, true);
+      }
+
       if (player.dom.timelineSlider) player.dom.timelineSlider.value = 0;
       if (player.dom.currentTimeEl) player.dom.currentTimeEl.textContent = '0:00';
       if (player.dom.totalDurationEl) player.dom.totalDurationEl.textContent = '0:00';
-
-      const requestToken = ++loadRequestToken;
-      const isUsingBlobForTrack = Boolean(activeBlobUrl && activeBlobTrackUrl === trackToLoad.url);
-      const targetSrc = isUsingBlobForTrack ? activeBlobUrl : trackToLoad.url;
-      const srcChanged = player.audio.getAttribute('src') !== targetSrc;
-      if (srcChanged) {
-        clearActiveBlobFallback();
-        lastAudioProgressAt = 0;
-        lastSeenAudioTime = -1;
-        if (isRestrictedAudioEnv && player.audio.getAttribute('src')) {
-          replaceAudioElement(trackToLoad.url);
-        } else {
-          player.audio.pause();
-          player.audio.src = trackToLoad.url;
-        }
-      } else if (shouldPlay && player.audio.ended) {
-        player.audio.currentTime = 0;
-        lastSeenAudioTime = -1;
-      }
+      if (player.audio.src !== trackToLoad.url) player.audio.src = trackToLoad.url;
 
       player.dom.playerBody?.classList.toggle('is-video', trackToLoad.url.toLowerCase().endsWith('.mp4'));
 
       if (player.dom.player.classList.contains('player-hidden') && shouldPlay) {
         showSongToast(trackToLoad);
       }
+
+      player.audio.load();
 
       if (playerConfig.enableSpeedControl && player.dom.speedBtn) {
         const speedVal = parseFloat(player.dom.speedBtn.textContent);
@@ -1216,32 +1092,10 @@
       updateLikeBtn();
 
       if (shouldPlay) {
-        wantPlay = true;
-        if (srcChanged || player.audio.readyState < 3) {
-          player.dom.player?.classList.add('buffering');
-        }
         if (player.audioContext && player.audioContext.state === 'suspended') {
-          player.audioContext.resume().catch(() => {});
+          player.audioContext.resume();
         }
-        player.audio.play().catch((e) => {
-          if (requestToken !== loadRequestToken) return;
-          if (e && e.name === 'AbortError') return;
-          player.dom.player?.classList.remove('buffering');
-          console.log('Playback was prevented:', e.message);
-          if (e && e.name === 'NotSupportedError') {
-            showToast('播放失败', `浏览器不支持当前音频格式: ${trackToLoad.title}`);
-          }
-        });
-      } else {
-        wantPlay = false;
-        player.dom.player?.classList.remove('buffering');
-      }
-
-      if (!initialArt) {
-        // Let audio stream start first on slow/mobile networks before fetching embedded cover bytes.
-        setTimeout(() => {
-          if (requestToken === loadRequestToken) resolveEmbeddedCover(trackToLoad, true);
-        }, shouldPlay ? 300 : 0);
+        player.audio.play().catch((e) => console.log('Playback was prevented:', e.message));
       }
 
       updateMediaSession(trackToLoad);
@@ -1297,10 +1151,8 @@
         player.audioContext.resume();
       }
       if (player.audio.paused) {
-        wantPlay = true;
         player.audio.play().catch((e) => console.error('Playback failed:', e));
       } else {
-        wantPlay = false;
         player.audio.pause();
       }
     };
@@ -1390,195 +1242,94 @@
       });
     }
 
-    let isDraggingSlider = false;
-    function bindAudioEvents(audioEl) {
-      const isCurrent = () => audioEl === player.audio;
-
-      audioEl.addEventListener('play', () => {
-        if (!isCurrent()) return;
-        player.isPlaying = true;
-        if (!animationFrameId && playerConfig.enableVisualizer) drawVisualizer();
-        if (player.dom.playPauseBtn) {
-          player.dom.playPauseBtn.innerHTML = '<i class="fas fa-pause"></i>';
-          player.dom.playPauseBtn.setAttribute('aria-pressed', 'true');
-        }
-        player.dom.toggleBtn?.classList.add('is-playing');
-        const playingImg = player.dom.playlistContainer?.children[player.currentTrack]?.querySelector('img');
-        if (playingImg) playingImg.classList.add('spinning');
-        if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'playing';
-      });
-
-      audioEl.addEventListener('pause', () => {
-        if (!isCurrent()) return;
-        player.isPlaying = false;
-        player.dom.player?.classList.remove('buffering');
-        if (animationFrameId) {
-          cancelAnimationFrame(animationFrameId);
-          animationFrameId = null;
-        }
-        if (player.dom.playPauseBtn) {
-          player.dom.playPauseBtn.innerHTML = '<i class="fas fa-play"></i>';
-          player.dom.playPauseBtn.setAttribute('aria-pressed', 'false');
-        }
-        player.dom.toggleBtn?.classList.remove('is-playing');
-        const playingImg = player.dom.playlistContainer?.children[player.currentTrack]?.querySelector('img');
-        if (playingImg) playingImg.classList.remove('spinning');
-        if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'paused';
-      });
-
-      audioEl.addEventListener('waiting', () => {
-        if (isCurrent()) player.dom.player?.classList.add('buffering');
-      });
-      audioEl.addEventListener('playing', () => {
-        if (isCurrent()) player.dom.player?.classList.remove('buffering');
-      });
-      audioEl.addEventListener('canplay', () => {
-        if (isCurrent()) player.dom.player?.classList.remove('buffering');
-      });
-      audioEl.addEventListener('error', () => {
-        if (!isCurrent()) return;
-        player.dom.player?.classList.remove('buffering');
-        player.isPlaying = false;
-        lastAudioProgressAt = 0;
-        if (animationFrameId) {
-          cancelAnimationFrame(animationFrameId);
-          animationFrameId = null;
-        }
-        if (player.dom.playPauseBtn) {
-          player.dom.playPauseBtn.innerHTML = '<i class="fas fa-play"></i>';
-          player.dom.playPauseBtn.setAttribute('aria-pressed', 'false');
-        }
-        player.dom.toggleBtn?.classList.remove('is-playing');
-        const errCode = audioEl.error?.code;
-        const errMsg = (audioEl.error?.message || '').trim();
-        const errLabels = {
-          1: '加载中止',
-          2: '网络错误',
-          3: '解码失败',
-          4: '源不支持'
-        };
-        const track = player.playlist[player.currentTrack];
-        const extMatch = track?.url?.match(/\.(ogg|flac|mp3|m4a|wav|mp4)(?:[?#]|$)/i);
-        const ext = extMatch ? `.${extMatch[1].toLowerCase()}` : '?';
-        const mode = isRestrictedAudioEnv ? 'compat' : 'std';
-        const isBlobAttempt = audioEl.getAttribute('src')?.startsWith('blob:');
-        const mime = track ? getMimeForUrl(track.url) : '';
-        const canPlay = mime ? (audioEl.canPlayType(mime) || 'no') : '?';
-        const reason = errLabels[errCode] || '未知错误';
-        console.error('Audio playback error:', errCode, errMsg, mode, isBlobAttempt ? 'blob' : 'direct', 'can:' + canPlay, track?.url);
-
-        if (errCode === 4 && wantPlay && !isBlobAttempt && track && blobFallbackAttemptedForToken !== loadRequestToken) {
-          tryBlobFallback(track, loadRequestToken, ext, errMsg);
-          return;
-        }
-
-        showToast(
-          `${isBlobAttempt ? 'blob' : ''}失败 (${errCode ?? '?'} · ${ext} · can:${canPlay})`,
-          errMsg ? errMsg.slice(0, 80) : `${reason} (${mode})`
-        );
-      });
-
-      audioEl.addEventListener('ended', () => {
-        if (!isCurrent()) return;
-        const current = player.playlist[player.currentTrack];
-        if (!current) return;
-
-        if (!countedCurrentPlay) {
-          countedCurrentPlay = true;
-          incrementPlayCount(current);
-        }
-
-        if (player.repeatMode === 'one') {
-          countedCurrentPlay = false;
-          listenedSeconds = 0;
-          lastTimeUpdateAt = 0;
-          lastSeenAudioTime = -1;
-          audioEl.currentTime = 0;
-          audioEl.play().catch(() => {});
-        } else if (player.currentTrack === player.playlist.length - 1 && player.repeatMode !== 'all') {
-          // Stop at the end when repeat is off
-        } else {
-          playNext();
-        }
-      });
-
-      const syncDurationDisplay = () => {
-        if (isCurrent() && player.dom.totalDurationEl && Number.isFinite(audioEl.duration)) {
-          player.dom.totalDurationEl.textContent = formatTime(audioEl.duration);
-        }
-      };
-      audioEl.addEventListener('loadedmetadata', syncDurationDisplay);
-      audioEl.addEventListener('durationchange', syncDurationDisplay);
-
-      audioEl.addEventListener('timeupdate', () => {
-        if (!isCurrent()) return;
-        const nowTime = audioEl.currentTime || 0;
-        if (nowTime > lastSeenAudioTime + 0.01) {
-          lastSeenAudioTime = nowTime;
-          lastAudioProgressAt = Date.now();
-        }
-        if (player.isPlaying && !countedCurrentPlay) {
-          const delta = nowTime - lastTimeUpdateAt;
-          if (delta > 0 && delta < 2) {
-            listenedSeconds += delta;
-            if (listenedSeconds >= 15) {
-              countedCurrentPlay = true;
-              incrementPlayCount(player.playlist[player.currentTrack]);
-            }
-          }
-        }
-        lastTimeUpdateAt = nowTime;
-
-        if (audioEl.duration) {
-          if (player.dom.timelineSlider && !isDraggingSlider) {
-            player.dom.timelineSlider.value = (nowTime / audioEl.duration) * 100;
-          }
-          if (player.dom.currentTimeEl) {
-            player.dom.currentTimeEl.textContent = formatTime(nowTime);
-          }
-        }
-      });
-
-      audioEl.addEventListener('volumechange', () => {
-        if (!isCurrent()) return;
-        const icon = player.dom.volumeBtn?.querySelector('i');
-        if (!icon) return;
-        if (audioEl.muted || audioEl.volume === 0) icon.className = 'fas fa-volume-mute';
-        else if (audioEl.volume > 0.5) icon.className = 'fas fa-volume-up';
-        else icon.className = 'fas fa-volume-down';
-      });
-    }
-
-    function replaceAudioElement(nextUrl) {
-      const oldAudio = player.audio;
-      const savedVolume = Number.isFinite(oldAudio?.volume) ? oldAudio.volume : 0.2;
-      const savedMuted = Boolean(oldAudio?.muted);
-      const freshAudio = document.createElement('audio');
-      freshAudio.id = 'audio-player';
-      freshAudio.preload = 'auto';
-      if (!isRestrictedAudioEnv) freshAudio.setAttribute('crossorigin', 'anonymous');
-      freshAudio.volume = savedVolume;
-      freshAudio.muted = savedMuted;
-
-      if (oldAudio && oldAudio.parentNode) {
-        try {
-          oldAudio.pause();
-          oldAudio.removeAttribute('src');
-        } catch {}
-        oldAudio.parentNode.replaceChild(freshAudio, oldAudio);
-      } else if (player.dom.playerBody) {
-        player.dom.playerBody.prepend(freshAudio);
+    player.audio.addEventListener('play', () => {
+      player.isPlaying = true;
+      if (!animationFrameId && playerConfig.enableVisualizer) drawVisualizer();
+      if (player.dom.playPauseBtn) {
+        player.dom.playPauseBtn.innerHTML = '<i class="fas fa-pause"></i>';
+        player.dom.playPauseBtn.setAttribute('aria-pressed', 'true');
       }
+      player.dom.toggleBtn?.classList.add('is-playing');
+      const playingImg = player.dom.playlistContainer?.children[player.currentTrack]?.querySelector('img');
+      if (playingImg) playingImg.classList.add('spinning');
+      if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'playing';
+    });
 
-      player.audio = freshAudio;
-      bindAudioEvents(freshAudio);
-      freshAudio.src = nextUrl;
-    }
+    player.audio.addEventListener('pause', () => {
+      player.isPlaying = false;
+      if (animationFrameId) {
+        cancelAnimationFrame(animationFrameId);
+        animationFrameId = null;
+      }
+      if (player.dom.playPauseBtn) {
+        player.dom.playPauseBtn.innerHTML = '<i class="fas fa-play"></i>';
+        player.dom.playPauseBtn.setAttribute('aria-pressed', 'false');
+      }
+      player.dom.toggleBtn?.classList.remove('is-playing');
+      const playingImg = player.dom.playlistContainer?.children[player.currentTrack]?.querySelector('img');
+      if (playingImg) playingImg.classList.remove('spinning');
+      if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'paused';
+    });
 
-    bindAudioEvents(player.audio);
+    player.audio.addEventListener('waiting', () => player.dom.player?.classList.add('buffering'));
+    player.audio.addEventListener('playing', () => player.dom.player?.classList.remove('buffering'));
+    player.audio.addEventListener('canplay', () => player.dom.player?.classList.remove('buffering'));
 
     player.dom.nextBtn?.addEventListener('click', playNext);
     player.dom.prevBtn?.addEventListener('click', playPrevious);
+
+    player.audio.addEventListener('ended', () => {
+      const current = player.playlist[player.currentTrack];
+      if (!current) return;
+
+      if (!countedCurrentPlay) {
+        countedCurrentPlay = true;
+        incrementPlayCount(current);
+      }
+
+      if (player.repeatMode === 'one') {
+        countedCurrentPlay = false;
+        listenedSeconds = 0;
+        lastTimeUpdateAt = 0;
+        player.audio.currentTime = 0;
+        player.audio.play().catch(() => {});
+      } else if (player.currentTrack === player.playlist.length - 1 && player.repeatMode !== 'all') {
+        // Stop at the end when repeat is off
+      } else {
+        playNext();
+      }
+    });
+
+    player.audio.addEventListener('loadedmetadata', () => {
+      if (player.dom.totalDurationEl) {
+        player.dom.totalDurationEl.textContent = formatTime(player.audio.duration);
+      }
+    });
+
+    let isDraggingSlider = false;
+    player.audio.addEventListener('timeupdate', () => {
+      const nowTime = player.audio.currentTime || 0;
+      if (player.isPlaying && !countedCurrentPlay) {
+        const delta = nowTime - lastTimeUpdateAt;
+        if (delta > 0 && delta < 2) {
+          listenedSeconds += delta;
+          if (listenedSeconds >= 15) {
+            countedCurrentPlay = true;
+            incrementPlayCount(player.playlist[player.currentTrack]);
+          }
+        }
+      }
+      lastTimeUpdateAt = nowTime;
+
+      if (player.audio.duration) {
+        if (player.dom.timelineSlider && !isDraggingSlider) {
+          player.dom.timelineSlider.value = (nowTime / player.audio.duration) * 100;
+        }
+        if (player.dom.currentTimeEl) {
+          player.dom.currentTimeEl.textContent = formatTime(nowTime);
+        }
+      }
+    });
 
     if (player.dom.timelineSlider) {
       player.dom.timelineSlider.addEventListener('input', (e) => {
@@ -1607,15 +1358,11 @@
     }
 
     if (player.dom.reverbBtn && playerConfig.enableReverb) {
-      const savedReverb = !isRestrictedAudioEnv && localStorage.getItem('oss_music_player_reverb') === 'true';
+      const savedReverb = localStorage.getItem('oss_music_player_reverb') === 'true';
       player.isReverbEnabled = savedReverb;
       player.dom.reverbBtn.classList.toggle('toggled-glow', savedReverb);
 
       player.dom.reverbBtn.addEventListener('click', () => {
-        if (isRestrictedAudioEnv) {
-          showToast('Reverb', '当前浏览器使用兼容播放模式，暂不支持混响');
-          return;
-        }
         player.isReverbEnabled = !player.isReverbEnabled;
         localStorage.setItem('oss_music_player_reverb', player.isReverbEnabled);
         player.dom.reverbBtn.classList.toggle('toggled-glow', player.isReverbEnabled);
@@ -1703,7 +1450,13 @@
       });
     }
 
-
+    player.audio.addEventListener('volumechange', () => {
+      const icon = player.dom.volumeBtn?.querySelector('i');
+      if (!icon) return;
+      if (player.audio.muted || player.audio.volume === 0) icon.className = 'fas fa-volume-mute';
+      else if (player.audio.volume > 0.5) icon.className = 'fas fa-volume-up';
+      else icon.className = 'fas fa-volume-down';
+    });
 
     function togglePlaylistModal() {
       if (isPlaylistToggling || !player.dom.playlistModal) return;
