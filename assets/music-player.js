@@ -7,7 +7,7 @@
     root.innerHTML = `
       <div id="music-player" class="player-hidden">
         <div class="player-body">
-          <video id="audio-player" crossorigin="anonymous" playsinline></video>
+          <audio id="audio-player" crossorigin="anonymous" preload="metadata"></audio>
           <div class="player-bg-wrapper">
             <div id="player-album-bg"></div>
           </div>
