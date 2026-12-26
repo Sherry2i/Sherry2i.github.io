@@ -36,7 +36,11 @@
     '#playlist-panel',
     '#playlist-panel *',
     '.site-gh-content',
-    '.site-gh-content *'
+    '.site-gh-content *',
+    '.holo-deck-root',
+    '.holo-deck-root *',
+    '.holo-dice-root',
+    '.holo-dice-root *'
   ].join(', ');
 
   const reducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');

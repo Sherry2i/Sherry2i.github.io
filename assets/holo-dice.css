@@ -1,0 +1,764 @@
+/* 右侧抽拉式全息炫彩 3D 骰子组件（置于全息扑克抽屉正上方）— 全部选择器以 .holo-dice- 前缀隔离 */
+
+@property --holo-dice-glow-a {
+  syntax: "<color>";
+  inherits: false;
+  initial-value: rgba(139, 123, 255, 0.42);
+}
+
+@property --holo-dice-glow-b {
+  syntax: "<color>";
+  inherits: false;
+  initial-value: rgba(56, 189, 248, 0.24);
+}
+
+.holo-dice-root,
+.holo-dice-root *,
+.holo-dice-root *::before,
+.holo-dice-root *::after {
+  box-sizing: border-box;
+}
+
+.holo-dice-root {
+  --holo-dice-bg: rgba(18, 25, 45, 0.94);
+  --holo-dice-border: rgba(255, 255, 255, 0.12);
+  --holo-dice-text: #f4f6fb;
+  --holo-dice-muted: #a7b0c5;
+  --holo-dice-accent: #8b7bff;
+  --holo-dice-ease-back: cubic-bezier(0.34, 1.45, 0.64, 1);
+  --holo-dice-font: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --holo-dice-mono: "Space Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-family: var(--holo-dice-font);
+  color: var(--holo-dice-text);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* ==================== 右侧耳标 + 抽屉（卡牌耳标正上方） ==================== */
+
+.holo-dice-dock {
+  position: fixed;
+  right: 0;
+  bottom: 102px; /* 卡牌耳标 16px + 76px + 10px 间距 */
+  z-index: 33;
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: flex-end;
+  pointer-events: none;
+  transition: bottom 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.holo-dice-dock.is-player-open {
+  bottom: 190px; /* 音乐条展开后卡牌耳标在 104px + 76px + 10px 间距 */
+}
+
+.holo-dice-ear {
+  pointer-events: auto;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 76px;
+  padding: 0;
+  border: 1px solid var(--holo-dice-border);
+  border-right: none;
+  border-radius: 12px 0 0 12px;
+  background: var(--holo-dice-bg);
+  color: var(--holo-dice-text);
+  box-shadow:
+    0 12px 36px rgba(0, 0, 0, 0.36),
+    0 0 0 1px rgba(255, 255, 255, 0.04),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  cursor: pointer;
+  overflow: hidden;
+  transition:
+    color 0.2s ease,
+    border-color 0.22s ease,
+    background-color 0.25s ease,
+    box-shadow 0.25s ease;
+}
+
+.holo-dice-ear::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 0% 50%, rgba(139, 123, 255, 0.22), transparent 68%);
+  opacity: 0;
+  transition: opacity 0.25s ease;
+  pointer-events: none;
+}
+
+.holo-dice-ear:hover,
+.holo-dice-ear:focus-visible,
+.holo-dice-dock.is-open .holo-dice-ear {
+  color: var(--holo-dice-accent);
+  border-color: rgba(139, 123, 255, 0.45);
+  box-shadow:
+    0 12px 36px rgba(0, 0, 0, 0.42),
+    0 0 18px rgba(139, 123, 255, 0.22),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+.holo-dice-ear:hover::before,
+.holo-dice-dock.is-open .holo-dice-ear::before {
+  opacity: 1;
+}
+
+.holo-dice-ear:focus-visible {
+  outline: 2px solid #a99eff;
+  outline-offset: -3px;
+}
+
+.holo-dice-ear-icon {
+  position: relative;
+  z-index: 1;
+  width: 22px;
+  height: 22px;
+  display: block;
+}
+
+.holo-dice-drawer {
+  pointer-events: none;
+  width: 236px;
+  padding: 13px 13px 12px;
+  border: 1px solid var(--holo-dice-border);
+  border-right: none;
+  border-radius: 16px 0 0 16px;
+  background: rgba(16, 22, 42, 0.94);
+  box-shadow:
+    0 20px 54px rgba(0, 0, 0, 0.48),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  opacity: 0;
+  transform: translate3d(28px, 0, 0) scale(0.96);
+  transform-origin: right bottom;
+  transition:
+    transform 0.36s var(--holo-dice-ease-back),
+    opacity 0.22s ease;
+}
+
+.holo-dice-dock.is-open .holo-dice-drawer {
+  pointer-events: auto;
+  opacity: 1;
+  transform: translate3d(0, 0, 0) scale(1);
+}
+
+.holo-dice-drawer-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.holo-dice-drawer-title {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--holo-dice-text);
+  letter-spacing: 0.02em;
+}
+
+.holo-dice-range-badge {
+  font-family: var(--holo-dice-mono);
+  font-size: 10px;
+  color: #c8beff;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(139, 123, 255, 0.14);
+  border: 1px solid rgba(139, 123, 255, 0.28);
+  white-space: nowrap;
+}
+
+.holo-dice-formula-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 6px 9px;
+  border-radius: 10px;
+  background: rgba(10, 14, 28, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.holo-dice-formula-text {
+  font-family: var(--holo-dice-mono);
+  font-size: 11px;
+  color: #f0edff;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.holo-dice-clear-btn {
+  flex-shrink: 0;
+  padding: 2px 6px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--holo-dice-muted);
+  font-size: 10px;
+  cursor: pointer;
+  transition: color 0.15s ease, border-color 0.15s ease;
+}
+
+.holo-dice-clear-btn:hover {
+  color: var(--holo-dice-text);
+  border-color: rgba(139, 123, 255, 0.45);
+}
+
+.holo-dice-type-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 5px;
+}
+
+.holo-dice-type-btn {
+  position: relative;
+  padding: 5px 2px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.04);
+  color: #dbe2f4;
+  font-family: var(--holo-dice-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color 0.16s ease, background-color 0.16s ease, transform 0.12s ease;
+}
+
+.holo-dice-type-btn:hover {
+  border-color: rgba(167, 153, 255, 0.52);
+  background: rgba(139, 123, 255, 0.16);
+  transform: translateY(-1px);
+}
+
+.holo-dice-type-btn.has-count {
+  border-color: rgba(167, 153, 255, 0.58);
+  background: rgba(139, 123, 255, 0.22);
+  color: #fff;
+}
+
+.holo-dice-type-btn[data-die="100"] {
+  grid-column: span 2;
+}
+
+.holo-dice-type-count {
+  position: absolute;
+  top: -5px;
+  right: -4px;
+  min-width: 14px;
+  height: 14px;
+  padding: 0 3px;
+  border-radius: 999px;
+  background: #8b7bff;
+  color: #0b1020;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 14px;
+  text-align: center;
+}
+
+.holo-dice-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.holo-dice-preset-btn {
+  padding: 3px 7px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--holo-dice-muted);
+  font-family: var(--holo-dice-mono);
+  font-size: 9.5px;
+  cursor: pointer;
+  transition: color 0.16s ease, border-color 0.16s ease, background-color 0.16s ease;
+}
+
+.holo-dice-preset-btn:hover {
+  color: #fff;
+  border-color: rgba(167, 153, 255, 0.5);
+  background: rgba(139, 123, 255, 0.16);
+}
+
+.holo-dice-mod-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--holo-dice-muted);
+}
+
+.holo-dice-mod-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.holo-dice-mod-btn {
+  width: 22px;
+  height: 20px;
+  padding: 0;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--holo-dice-text);
+  font-family: var(--holo-dice-mono);
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.holo-dice-mod-btn:hover {
+  border-color: rgba(167, 153, 255, 0.55);
+  background: rgba(139, 123, 255, 0.2);
+}
+
+.holo-dice-mod-val {
+  min-width: 34px;
+  text-align: center;
+  font-family: var(--holo-dice-mono);
+  font-size: 11px;
+  color: var(--holo-dice-text);
+}
+
+.holo-dice-roll-cta {
+  width: 100%;
+  padding: 7px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(139, 123, 255, 0.45);
+  background: linear-gradient(135deg, rgba(139, 123, 255, 0.26), rgba(56, 189, 248, 0.14));
+  color: #f4f2ff;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 0.16s ease, border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
+}
+
+.holo-dice-roll-cta:hover {
+  transform: translateY(-1px);
+  border-color: rgba(196, 182, 255, 0.72);
+  background: linear-gradient(135deg, rgba(139, 123, 255, 0.42), rgba(56, 189, 248, 0.24));
+  box-shadow: 0 6px 18px rgba(139, 123, 255, 0.28);
+}
+
+/* ==================== 居中 3D 投掷弹窗 ==================== */
+
+.holo-dice-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 2005;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 20px 16px;
+  background: rgba(6, 9, 20, 0.78);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.26s ease, visibility 0.26s ease;
+}
+
+.holo-dice-modal.is-open {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+}
+
+.holo-dice-ambient-glow {
+  position: absolute;
+  left: 50%;
+  top: 42%;
+  width: min(680px, 110vw);
+  height: min(680px, 110vw);
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  pointer-events: none;
+  background: radial-gradient(
+    circle,
+    var(--holo-dice-glow-a) 0%,
+    var(--holo-dice-glow-b) 36%,
+    transparent 70%
+  );
+  filter: blur(34px);
+  opacity: 0.74;
+  transition:
+    --holo-dice-glow-a 0.65s ease,
+    --holo-dice-glow-b 0.65s ease,
+    opacity 0.4s ease;
+}
+
+.holo-dice-modal[data-foil="prism"] .holo-dice-ambient-glow {
+  --holo-dice-glow-a: rgba(139, 123, 255, 0.46);
+  --holo-dice-glow-b: rgba(56, 189, 248, 0.26);
+}
+
+.holo-dice-modal[data-foil="aurora"] .holo-dice-ambient-glow {
+  --holo-dice-glow-a: rgba(45, 212, 191, 0.38);
+  --holo-dice-glow-b: rgba(232, 121, 249, 0.28);
+}
+
+.holo-dice-modal[data-foil="gold"] .holo-dice-ambient-glow {
+  --holo-dice-glow-a: rgba(245, 190, 72, 0.4);
+  --holo-dice-glow-b: rgba(180, 115, 28, 0.24);
+}
+
+.holo-dice-close {
+  position: fixed;
+  top: 20px;
+  right: 20px;
+  z-index: 2015;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(18, 25, 45, 0.78);
+  color: var(--holo-dice-text);
+  font-size: 22px;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
+}
+
+.holo-dice-close:hover {
+  background: rgba(139, 123, 255, 0.24);
+  border-color: rgba(190, 178, 255, 0.55);
+  transform: scale(1.06);
+}
+
+.holo-dice-close:focus-visible {
+  outline: 2px solid #a99eff;
+  outline-offset: 3px;
+}
+
+/* ==================== 3D WebGL 骰台 ==================== */
+
+.holo-dice-stage {
+  position: relative;
+  z-index: 2;
+  width: min(560px, 92vw);
+  height: min(300px, 42vh);
+  border-radius: 22px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: radial-gradient(ellipse at 50% 55%, rgba(28, 36, 68, 0.38), rgba(8, 12, 24, 0.24) 70%);
+  cursor: grab;
+  touch-action: none;
+  outline: none;
+  overflow: hidden;
+  transition: border-color 0.25s ease, box-shadow 0.35s ease;
+}
+
+.holo-dice-stage:active {
+  cursor: grabbing;
+}
+
+.holo-dice-stage:focus-visible {
+  border-color: rgba(185, 170, 255, 0.65);
+  box-shadow: 0 0 0 2px rgba(185, 170, 255, 0.35);
+}
+
+.holo-dice-stage.is-crit {
+  border-color: rgba(253, 224, 71, 0.45);
+  box-shadow: 0 0 42px rgba(250, 204, 21, 0.24), inset 0 0 32px rgba(250, 204, 21, 0.12);
+}
+
+.holo-dice-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* 无 WebGL 降级展示 */
+.holo-dice-fallback-grid {
+  display: none;
+  width: 100%;
+  height: 100%;
+  padding: 20px;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+
+.holo-dice-root.is-fallback .holo-dice-canvas {
+  display: none;
+}
+
+.holo-dice-root.is-fallback .holo-dice-fallback-grid {
+  display: flex;
+}
+
+.holo-dice-fallback-die {
+  width: 78px;
+  height: 78px;
+  border-radius: 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba(206, 196, 255, 0.45);
+  background:
+    conic-gradient(from 45deg, rgba(139, 123, 255, 0.28), rgba(56, 189, 248, 0.2), rgba(244, 114, 182, 0.24), rgba(139, 123, 255, 0.28)),
+    rgba(19, 25, 51, 0.46);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  box-shadow: 0 14px 30px rgba(0, 0, 0, 0.36);
+}
+
+.holo-dice-fallback-val {
+  font-family: var(--holo-dice-mono);
+  font-size: 24px;
+  font-weight: 700;
+  color: #fff;
+}
+
+.holo-dice-fallback-lbl {
+  font-family: var(--holo-dice-mono);
+  font-size: 10px;
+  color: #c8beff;
+}
+
+/* ==================== 结果 HUD & 组合栏 ==================== */
+
+.holo-dice-hud {
+  position: relative;
+  z-index: 2;
+  width: min(560px, 94vw);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.holo-dice-result-panel {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 12px;
+  padding: 6px 18px;
+  border-radius: 999px;
+  background: rgba(16, 22, 42, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.32);
+}
+
+.holo-dice-total {
+  font-family: var(--holo-dice-mono);
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 1;
+  color: #f8f6ff;
+  letter-spacing: -0.02em;
+  transition: transform 0.2s var(--holo-dice-ease-back), color 0.2s ease;
+}
+
+.holo-dice-total.is-rolling {
+  color: #a99eff;
+  opacity: 0.72;
+}
+
+.holo-dice-total.is-crit {
+  color: #fde68a;
+  text-shadow: 0 0 16px rgba(250, 204, 21, 0.45);
+}
+
+.holo-dice-formula-summary {
+  font-family: var(--holo-dice-mono);
+  font-size: 11.5px;
+  color: var(--holo-dice-muted);
+}
+
+.holo-dice-breakdown {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 24px;
+}
+
+.holo-dice-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  font-family: var(--holo-dice-mono);
+  font-size: 11px;
+  color: #dbe2f4;
+}
+
+.holo-dice-chip small {
+  color: var(--holo-dice-muted);
+  font-size: 9.5px;
+}
+
+.holo-dice-chip.is-max {
+  border-color: rgba(253, 224, 71, 0.55);
+  background: rgba(245, 190, 72, 0.18);
+  color: #fef3c7;
+}
+
+.holo-dice-chip.is-min {
+  border-color: rgba(244, 114, 182, 0.35);
+  background: rgba(244, 114, 182, 0.1);
+  color: #fbcfe8;
+}
+
+.holo-dice-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.holo-dice-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 15px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(18, 25, 45, 0.86);
+  color: var(--holo-dice-text);
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: transform 0.16s ease, border-color 0.2s ease, background-color 0.2s ease;
+}
+
+.holo-dice-btn--primary {
+  border-color: rgba(139, 123, 255, 0.52);
+  background: linear-gradient(135deg, rgba(139, 123, 255, 0.32), rgba(56, 189, 248, 0.18));
+}
+
+.holo-dice-btn:hover {
+  transform: translateY(-1px);
+  border-color: rgba(185, 170, 255, 0.65);
+  background: rgba(139, 123, 255, 0.24);
+}
+
+.holo-dice-btn:focus-visible {
+  outline: 2px solid #a99eff;
+  outline-offset: 2px;
+}
+
+.holo-dice-foil-group {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(12, 17, 34, 0.86);
+  gap: 2px;
+}
+
+.holo-dice-foil-btn {
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: none;
+  background: transparent;
+  color: var(--holo-dice-muted);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: color 0.18s ease, background 0.18s ease, box-shadow 0.18s ease;
+}
+
+.holo-dice-foil-btn:hover {
+  color: var(--holo-dice-text);
+}
+
+.holo-dice-foil-btn.is-active {
+  color: #fff;
+  background: rgba(139, 123, 255, 0.34);
+  box-shadow: inset 0 0 0 1px rgba(206, 196, 255, 0.42);
+}
+
+.holo-dice-foil-btn[data-foil="aurora"].is-active {
+  background: linear-gradient(135deg, rgba(45, 212, 191, 0.35), rgba(217, 70, 239, 0.3));
+  box-shadow: inset 0 0 0 1px rgba(153, 246, 228, 0.44);
+}
+
+.holo-dice-foil-btn[data-foil="gold"].is-active {
+  background: linear-gradient(135deg, rgba(245, 190, 72, 0.36), rgba(168, 108, 22, 0.34));
+  box-shadow: inset 0 0 0 1px rgba(253, 230, 138, 0.48);
+}
+
+.holo-dice-modal-presets {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 5px;
+}
+
+.holo-dice-history {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  font-family: var(--holo-dice-mono);
+  font-size: 10.5px;
+  color: rgba(167, 176, 197, 0.72);
+  min-height: 16px;
+}
+
+.holo-dice-history-item {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.holo-dice-tip {
+  font-size: 11px;
+  color: rgba(167, 176, 197, 0.72);
+  text-align: center;
+}
+
+@media (max-width: 520px) {
+  .holo-dice-drawer {
+    width: 214px;
+    padding: 11px 11px 10px;
+  }
+
+  .holo-dice-stage {
+    height: min(240px, 34vh);
+  }
+
+  .holo-dice-total {
+    font-size: 26px;
+  }
+
+  .holo-dice-tip {
+    font-size: 10px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .holo-dice-dock,
+  .holo-dice-drawer,
+  .holo-dice-modal,
+  .holo-dice-ambient-glow,
+  .holo-dice-stage,
+  .holo-dice-total,
+  .holo-dice-btn,
+  .holo-dice-foil-btn,
+  .holo-dice-close {
+    transition: none;
+  }
+}
