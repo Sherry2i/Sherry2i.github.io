@@ -4,10 +4,15 @@
     const root = document.getElementById('music-player-root') || document.body;
     if (document.getElementById('music-player')) return;
 
+    const ua = navigator.userAgent || '';
+    // QQ/WeChat/TBS/MiBrowser/UC/Quark customized media pipelines often wedge at 0:00
+    // on track switch when <audio> uses crossorigin + createMediaElementSource.
+    const isRestrictedAudioEnv = /MQQBrowser|QQ\/|MicroMessenger|MiuiBrowser|TBS\/|UCBrowser|Quark/i.test(ua);
+
     root.innerHTML = `
       <div id="music-player" class="player-hidden">
         <div class="player-body">
-          <audio id="audio-player" crossorigin="anonymous" preload="auto"></audio>
+          <audio id="audio-player" ${isRestrictedAudioEnv ? '' : 'crossorigin="anonymous" '}preload="auto"></audio>
           <div class="player-bg-wrapper">
             <div id="player-album-bg"></div>
           </div>
@@ -373,7 +378,7 @@
     }
 
     function initAudioContext() {
-      if (!playerConfig.enableVisualizer || player.audioContext) return;
+      if (!playerConfig.enableVisualizer || player.audioContext || isRestrictedAudioEnv) return;
       try {
         player.audioContext = new (window.AudioContext || window.webkitAudioContext)();
         player.sourceNode = player.audioContext.createMediaElementSource(player.audio);
@@ -408,7 +413,8 @@
       }
 
       animationFrameId = requestAnimationFrame(drawVisualizer);
-      if (!player.analyserNode || !player.dataArray) return;
+      const hasRealAnalyser = Boolean(player.analyserNode && player.dataArray);
+      if (!hasRealAnalyser && !isRestrictedAudioEnv) return;
 
       const canvas = player.dom.visualizerCanvas;
       if (!canvas || !canvas.parentElement) return;
@@ -426,8 +432,12 @@
       const ctx = canvas.getContext('2d');
       ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-      player.analyserNode.getByteFrequencyData(player.dataArray);
-      const bufferLength = player.dataArray.length;
+      let bufferLength = 0;
+      if (hasRealAnalyser) {
+        player.analyserNode.getByteFrequencyData(player.dataArray);
+        bufferLength = player.dataArray.length;
+      }
+      const nowSec = performance.now() / 1000;
       const isSmall = player.dom.toggleBtn && canvas.parentElement === player.dom.toggleBtn;
       const numBars = isSmall ? 14 : 48;
       const barsPerSide = numBars / 2;
@@ -455,14 +465,27 @@
       ctx.beginPath();
 
       for (let i = 0; i < barsPerSide; i++) {
-        const startFreq = Math.floor((i / barsPerSide) * (bufferLength * 0.6));
-        const endFreq = Math.max(startFreq + 1, Math.floor(((i + 1) / barsPerSide) * (bufferLength * 0.6)));
-        let total = 0;
-        for (let f = startFreq; f < endFreq; f++) {
-          total += player.dataArray[f];
+        let targetHeight = 2;
+        if (hasRealAnalyser) {
+          const startFreq = Math.floor((i / barsPerSide) * (bufferLength * 0.6));
+          const endFreq = Math.max(startFreq + 1, Math.floor(((i + 1) / barsPerSide) * (bufferLength * 0.6)));
+          let total = 0;
+          for (let f = startFreq; f < endFreq; f++) {
+            total += player.dataArray[f];
+          }
+          const avg = total / (endFreq - startFreq);
+          targetHeight = (avg / 255) * (canvas.height * 0.7);
+        } else if (player.audio.readyState >= 2 && !player.audio.paused) {
+          // Gentle procedural visualizer fallback when bypassing Web Audio on QQ/MiBrowser.
+          const phase = i * 0.42;
+          const wave =
+            0.48 +
+            0.28 * Math.sin(nowSec * 3.8 + phase) +
+            0.18 * Math.sin(nowSec * 6.3 - phase * 1.4) +
+            0.06 * Math.sin(nowSec * 11.1 + i);
+          const falloff = 1 - (i / barsPerSide) * 0.45;
+          targetHeight = Math.max(0.08, wave * falloff) * (canvas.height * 0.56);
         }
-        const avg = total / (endFreq - startFreq);
-        const targetHeight = (avg / 255) * (canvas.height * 0.7);
         let currentHeight = lastBarHeights[i] || 0;
 
         if (currentHeight < targetHeight) {
@@ -1408,11 +1431,15 @@
     }
 
     if (player.dom.reverbBtn && playerConfig.enableReverb) {
-      const savedReverb = localStorage.getItem('oss_music_player_reverb') === 'true';
+      const savedReverb = !isRestrictedAudioEnv && localStorage.getItem('oss_music_player_reverb') === 'true';
       player.isReverbEnabled = savedReverb;
       player.dom.reverbBtn.classList.toggle('toggled-glow', savedReverb);
 
       player.dom.reverbBtn.addEventListener('click', () => {
+        if (isRestrictedAudioEnv) {
+          showToast('Reverb', '当前浏览器使用兼容播放模式，暂不支持混响');
+          return;
+        }
         player.isReverbEnabled = !player.isReverbEnabled;
         localStorage.setItem('oss_music_player_reverb', player.isReverbEnabled);
         player.dom.reverbBtn.classList.toggle('toggled-glow', player.isReverbEnabled);
