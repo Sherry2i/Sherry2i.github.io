@@ -301,6 +301,8 @@
     let cachedGradient = null;
     let cachedGradKey = '';
     let loadRequestToken = 0;
+    let lastAudioProgressAt = 0;
+    let lastSeenAudioTime = -1;
 
     function applyTheme(themeName) {
       const resolvedName = playerConfig.themes[themeName] ? themeName : playerConfig.defaultTheme;
@@ -475,8 +477,12 @@
           }
           const avg = total / (endFreq - startFreq);
           targetHeight = (avg / 255) * (canvas.height * 0.7);
-        } else if (player.audio.readyState >= 2 && !player.audio.paused) {
-          // Gentle procedural visualizer fallback when bypassing Web Audio on QQ/MiBrowser.
+        } else if (
+          !player.audio.paused &&
+          lastAudioProgressAt > 0 &&
+          Date.now() - lastAudioProgressAt < 1000
+        ) {
+          // Gentle procedural visualizer fallback only while playback time is genuinely advancing.
           const phase = i * 0.42;
           const wave =
             0.48 +
@@ -698,7 +704,8 @@
     }
 
     function fetchEmbeddedCoverBytes(url, rangeEnd) {
-      return fetch(url, { headers: { Range: `bytes=0-${rangeEnd}` } }).then((res) =>
+      // Avoid CORS/no-CORS Range cache collisions with <audio> in mobile WebViews.
+      return fetch(url, { headers: { Range: `bytes=0-${rangeEnd}` }, cache: 'no-store' }).then((res) =>
         res.ok ? res.arrayBuffer() : null
       );
     }
@@ -1095,10 +1102,17 @@
       const requestToken = ++loadRequestToken;
       const srcChanged = player.audio.getAttribute('src') !== trackToLoad.url;
       if (srcChanged) {
-        player.audio.pause();
-        player.audio.src = trackToLoad.url;
+        lastAudioProgressAt = 0;
+        lastSeenAudioTime = -1;
+        if (isRestrictedAudioEnv && player.audio.getAttribute('src')) {
+          replaceAudioElement(trackToLoad.url);
+        } else {
+          player.audio.pause();
+          player.audio.src = trackToLoad.url;
+        }
       } else if (shouldPlay && player.audio.ended) {
         player.audio.currentTime = 0;
+        lastSeenAudioTime = -1;
       }
 
       player.dom.playerBody?.classList.toggle('is-video', trackToLoad.url.toLowerCase().endsWith('.mp4'));
@@ -1288,121 +1302,186 @@
       });
     }
 
-    player.audio.addEventListener('play', () => {
-      player.isPlaying = true;
-      if (!animationFrameId && playerConfig.enableVisualizer) drawVisualizer();
-      if (player.dom.playPauseBtn) {
-        player.dom.playPauseBtn.innerHTML = '<i class="fas fa-pause"></i>';
-        player.dom.playPauseBtn.setAttribute('aria-pressed', 'true');
-      }
-      player.dom.toggleBtn?.classList.add('is-playing');
-      const playingImg = player.dom.playlistContainer?.children[player.currentTrack]?.querySelector('img');
-      if (playingImg) playingImg.classList.add('spinning');
-      if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'playing';
-    });
+    let isDraggingSlider = false;
+    function bindAudioEvents(audioEl) {
+      const isCurrent = () => audioEl === player.audio;
 
-    player.audio.addEventListener('pause', () => {
-      player.isPlaying = false;
-      player.dom.player?.classList.remove('buffering');
-      if (animationFrameId) {
-        cancelAnimationFrame(animationFrameId);
-        animationFrameId = null;
-      }
-      if (player.dom.playPauseBtn) {
-        player.dom.playPauseBtn.innerHTML = '<i class="fas fa-play"></i>';
-        player.dom.playPauseBtn.setAttribute('aria-pressed', 'false');
-      }
-      player.dom.toggleBtn?.classList.remove('is-playing');
-      const playingImg = player.dom.playlistContainer?.children[player.currentTrack]?.querySelector('img');
-      if (playingImg) playingImg.classList.remove('spinning');
-      if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'paused';
-    });
+      audioEl.addEventListener('play', () => {
+        if (!isCurrent()) return;
+        player.isPlaying = true;
+        if (!animationFrameId && playerConfig.enableVisualizer) drawVisualizer();
+        if (player.dom.playPauseBtn) {
+          player.dom.playPauseBtn.innerHTML = '<i class="fas fa-pause"></i>';
+          player.dom.playPauseBtn.setAttribute('aria-pressed', 'true');
+        }
+        player.dom.toggleBtn?.classList.add('is-playing');
+        const playingImg = player.dom.playlistContainer?.children[player.currentTrack]?.querySelector('img');
+        if (playingImg) playingImg.classList.add('spinning');
+        if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'playing';
+      });
 
-    player.audio.addEventListener('waiting', () => player.dom.player?.classList.add('buffering'));
-    player.audio.addEventListener('playing', () => player.dom.player?.classList.remove('buffering'));
-    player.audio.addEventListener('canplay', () => player.dom.player?.classList.remove('buffering'));
-    player.audio.addEventListener('error', () => {
-      player.dom.player?.classList.remove('buffering');
-      player.isPlaying = false;
-      if (animationFrameId) {
-        cancelAnimationFrame(animationFrameId);
-        animationFrameId = null;
-      }
-      if (player.dom.playPauseBtn) {
-        player.dom.playPauseBtn.innerHTML = '<i class="fas fa-play"></i>';
-        player.dom.playPauseBtn.setAttribute('aria-pressed', 'false');
-      }
-      player.dom.toggleBtn?.classList.remove('is-playing');
-      const errCode = player.audio.error?.code;
-      const errLabels = {
-        1: '加载被中止',
-        2: '网络错误',
-        3: '音频解码失败',
-        4: '不支持的音频格式或链接失效'
+      audioEl.addEventListener('pause', () => {
+        if (!isCurrent()) return;
+        player.isPlaying = false;
+        player.dom.player?.classList.remove('buffering');
+        if (animationFrameId) {
+          cancelAnimationFrame(animationFrameId);
+          animationFrameId = null;
+        }
+        if (player.dom.playPauseBtn) {
+          player.dom.playPauseBtn.innerHTML = '<i class="fas fa-play"></i>';
+          player.dom.playPauseBtn.setAttribute('aria-pressed', 'false');
+        }
+        player.dom.toggleBtn?.classList.remove('is-playing');
+        const playingImg = player.dom.playlistContainer?.children[player.currentTrack]?.querySelector('img');
+        if (playingImg) playingImg.classList.remove('spinning');
+        if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'paused';
+      });
+
+      audioEl.addEventListener('waiting', () => {
+        if (isCurrent()) player.dom.player?.classList.add('buffering');
+      });
+      audioEl.addEventListener('playing', () => {
+        if (isCurrent()) player.dom.player?.classList.remove('buffering');
+      });
+      audioEl.addEventListener('canplay', () => {
+        if (isCurrent()) player.dom.player?.classList.remove('buffering');
+      });
+      audioEl.addEventListener('error', () => {
+        if (!isCurrent()) return;
+        player.dom.player?.classList.remove('buffering');
+        player.isPlaying = false;
+        lastAudioProgressAt = 0;
+        if (animationFrameId) {
+          cancelAnimationFrame(animationFrameId);
+          animationFrameId = null;
+        }
+        if (player.dom.playPauseBtn) {
+          player.dom.playPauseBtn.innerHTML = '<i class="fas fa-play"></i>';
+          player.dom.playPauseBtn.setAttribute('aria-pressed', 'false');
+        }
+        player.dom.toggleBtn?.classList.remove('is-playing');
+        const errCode = audioEl.error?.code;
+        const errMsg = (audioEl.error?.message || '').trim();
+        const errLabels = {
+          1: '加载中止',
+          2: '网络错误',
+          3: '解码失败',
+          4: '源不支持'
+        };
+        const track = player.playlist[player.currentTrack];
+        const extMatch = track?.url?.match(/\.(ogg|flac|mp3|m4a|wav|mp4)(?:[?#]|$)/i);
+        const ext = extMatch ? `.${extMatch[1].toLowerCase()}` : '?';
+        const mode = isRestrictedAudioEnv ? 'compat' : 'std';
+        const reason = errLabels[errCode] || '未知错误';
+        console.error('Audio playback error:', errCode, errMsg, mode, track?.url);
+        showToast(
+          `失败 (${errCode ?? '?'} · ${ext} · ${mode})`,
+          errMsg ? errMsg.slice(0, 60) : reason
+        );
+      });
+
+      audioEl.addEventListener('ended', () => {
+        if (!isCurrent()) return;
+        const current = player.playlist[player.currentTrack];
+        if (!current) return;
+
+        if (!countedCurrentPlay) {
+          countedCurrentPlay = true;
+          incrementPlayCount(current);
+        }
+
+        if (player.repeatMode === 'one') {
+          countedCurrentPlay = false;
+          listenedSeconds = 0;
+          lastTimeUpdateAt = 0;
+          lastSeenAudioTime = -1;
+          audioEl.currentTime = 0;
+          audioEl.play().catch(() => {});
+        } else if (player.currentTrack === player.playlist.length - 1 && player.repeatMode !== 'all') {
+          // Stop at the end when repeat is off
+        } else {
+          playNext();
+        }
+      });
+
+      const syncDurationDisplay = () => {
+        if (isCurrent() && player.dom.totalDurationEl && Number.isFinite(audioEl.duration)) {
+          player.dom.totalDurationEl.textContent = formatTime(audioEl.duration);
+        }
       };
-      const track = player.playlist[player.currentTrack];
-      const reason = errLabels[errCode] || '未知错误';
-      console.error('Audio playback error:', errCode, player.audio.error?.message, track?.url);
-      showToast('播放失败', `${reason}${track ? ` · ${track.title}` : ''}`);
-    });
+      audioEl.addEventListener('loadedmetadata', syncDurationDisplay);
+      audioEl.addEventListener('durationchange', syncDurationDisplay);
+
+      audioEl.addEventListener('timeupdate', () => {
+        if (!isCurrent()) return;
+        const nowTime = audioEl.currentTime || 0;
+        if (nowTime > lastSeenAudioTime + 0.01) {
+          lastSeenAudioTime = nowTime;
+          lastAudioProgressAt = Date.now();
+        }
+        if (player.isPlaying && !countedCurrentPlay) {
+          const delta = nowTime - lastTimeUpdateAt;
+          if (delta > 0 && delta < 2) {
+            listenedSeconds += delta;
+            if (listenedSeconds >= 15) {
+              countedCurrentPlay = true;
+              incrementPlayCount(player.playlist[player.currentTrack]);
+            }
+          }
+        }
+        lastTimeUpdateAt = nowTime;
+
+        if (audioEl.duration) {
+          if (player.dom.timelineSlider && !isDraggingSlider) {
+            player.dom.timelineSlider.value = (nowTime / audioEl.duration) * 100;
+          }
+          if (player.dom.currentTimeEl) {
+            player.dom.currentTimeEl.textContent = formatTime(nowTime);
+          }
+        }
+      });
+
+      audioEl.addEventListener('volumechange', () => {
+        if (!isCurrent()) return;
+        const icon = player.dom.volumeBtn?.querySelector('i');
+        if (!icon) return;
+        if (audioEl.muted || audioEl.volume === 0) icon.className = 'fas fa-volume-mute';
+        else if (audioEl.volume > 0.5) icon.className = 'fas fa-volume-up';
+        else icon.className = 'fas fa-volume-down';
+      });
+    }
+
+    function replaceAudioElement(nextUrl) {
+      const oldAudio = player.audio;
+      const savedVolume = Number.isFinite(oldAudio?.volume) ? oldAudio.volume : 0.2;
+      const savedMuted = Boolean(oldAudio?.muted);
+      const freshAudio = document.createElement('audio');
+      freshAudio.id = 'audio-player';
+      freshAudio.preload = 'auto';
+      if (!isRestrictedAudioEnv) freshAudio.setAttribute('crossorigin', 'anonymous');
+      freshAudio.volume = savedVolume;
+      freshAudio.muted = savedMuted;
+
+      if (oldAudio && oldAudio.parentNode) {
+        try {
+          oldAudio.pause();
+          oldAudio.removeAttribute('src');
+        } catch {}
+        oldAudio.parentNode.replaceChild(freshAudio, oldAudio);
+      } else if (player.dom.playerBody) {
+        player.dom.playerBody.prepend(freshAudio);
+      }
+
+      player.audio = freshAudio;
+      bindAudioEvents(freshAudio);
+      freshAudio.src = nextUrl;
+    }
+
+    bindAudioEvents(player.audio);
 
     player.dom.nextBtn?.addEventListener('click', playNext);
     player.dom.prevBtn?.addEventListener('click', playPrevious);
-
-    player.audio.addEventListener('ended', () => {
-      const current = player.playlist[player.currentTrack];
-      if (!current) return;
-
-      if (!countedCurrentPlay) {
-        countedCurrentPlay = true;
-        incrementPlayCount(current);
-      }
-
-      if (player.repeatMode === 'one') {
-        countedCurrentPlay = false;
-        listenedSeconds = 0;
-        lastTimeUpdateAt = 0;
-        player.audio.currentTime = 0;
-        player.audio.play().catch(() => {});
-      } else if (player.currentTrack === player.playlist.length - 1 && player.repeatMode !== 'all') {
-        // Stop at the end when repeat is off
-      } else {
-        playNext();
-      }
-    });
-
-    const syncDurationDisplay = () => {
-      if (player.dom.totalDurationEl && Number.isFinite(player.audio.duration)) {
-        player.dom.totalDurationEl.textContent = formatTime(player.audio.duration);
-      }
-    };
-    player.audio.addEventListener('loadedmetadata', syncDurationDisplay);
-    player.audio.addEventListener('durationchange', syncDurationDisplay);
-
-    let isDraggingSlider = false;
-    player.audio.addEventListener('timeupdate', () => {
-      const nowTime = player.audio.currentTime || 0;
-      if (player.isPlaying && !countedCurrentPlay) {
-        const delta = nowTime - lastTimeUpdateAt;
-        if (delta > 0 && delta < 2) {
-          listenedSeconds += delta;
-          if (listenedSeconds >= 15) {
-            countedCurrentPlay = true;
-            incrementPlayCount(player.playlist[player.currentTrack]);
-          }
-        }
-      }
-      lastTimeUpdateAt = nowTime;
-
-      if (player.audio.duration) {
-        if (player.dom.timelineSlider && !isDraggingSlider) {
-          player.dom.timelineSlider.value = (nowTime / player.audio.duration) * 100;
-        }
-        if (player.dom.currentTimeEl) {
-          player.dom.currentTimeEl.textContent = formatTime(nowTime);
-        }
-      }
-    });
 
     if (player.dom.timelineSlider) {
       player.dom.timelineSlider.addEventListener('input', (e) => {
@@ -1527,13 +1606,7 @@
       });
     }
 
-    player.audio.addEventListener('volumechange', () => {
-      const icon = player.dom.volumeBtn?.querySelector('i');
-      if (!icon) return;
-      if (player.audio.muted || player.audio.volume === 0) icon.className = 'fas fa-volume-mute';
-      else if (player.audio.volume > 0.5) icon.className = 'fas fa-volume-up';
-      else icon.className = 'fas fa-volume-down';
-    });
+
 
     function togglePlaylistModal() {
       if (isPlaylistToggling || !player.dom.playlistModal) return;
