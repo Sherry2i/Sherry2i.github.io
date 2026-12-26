@@ -303,6 +303,87 @@
     let loadRequestToken = 0;
     let lastAudioProgressAt = 0;
     let lastSeenAudioTime = -1;
+    let activeBlobUrl = '';
+    let activeBlobTrackUrl = '';
+    let blobFallbackAbort = null;
+    let blobFallbackAttemptedForToken = -1;
+    let wantPlay = false;
+
+    function getMimeForUrl(url) {
+      if (/\.mp3(?:[?#]|$)/i.test(url)) return 'audio/mpeg';
+      if (/\.flac(?:[?#]|$)/i.test(url)) return 'audio/flac';
+      if (/\.ogg(?:[?#]|$)/i.test(url)) return 'audio/ogg';
+      if (/\.m4a(?:[?#]|$)/i.test(url)) return 'audio/mp4';
+      if (/\.wav(?:[?#]|$)/i.test(url)) return 'audio/wav';
+      return '';
+    }
+
+    function clearActiveBlobFallback() {
+      if (blobFallbackAbort) {
+        try { blobFallbackAbort.abort(); } catch {}
+        blobFallbackAbort = null;
+      }
+      if (activeBlobUrl) {
+        try { URL.revokeObjectURL(activeBlobUrl); } catch {}
+        activeBlobUrl = '';
+        activeBlobTrackUrl = '';
+      }
+    }
+
+    async function tryBlobFallback(track, token, ext, initialErrMsg) {
+      if (!track || !track.url || token !== loadRequestToken) return;
+      blobFallbackAttemptedForToken = token;
+      clearActiveBlobFallback();
+
+      const mime = getMimeForUrl(track.url);
+      const canPlay = mime ? (player.audio.canPlayType(mime) || 'no') : '?';
+      const ctrl = new AbortController();
+      blobFallbackAbort = ctrl;
+      player.dom.player?.classList.add('buffering');
+      showToast(`兼容重试 (${ext})`, `下载播放中… can:${canPlay}`);
+
+      try {
+        const res = await fetch(track.url, { signal: ctrl.signal });
+        if (token !== loadRequestToken) return;
+        const ct = (res.headers.get('content-type') || '').split(';')[0].trim();
+        if (!res.ok) {
+          player.dom.player?.classList.remove('buffering');
+          showToast(`失败 (HTTP ${res.status} · ${ext})`, ct || initialErrMsg || '请求被拒绝');
+          return;
+        }
+        if (ct.includes('text/html') || ct.includes('application/json')) {
+          player.dom.player?.classList.remove('buffering');
+          showToast(`失败 (非音频 · ${ext})`, ct);
+          return;
+        }
+        const rawBlob = await res.blob();
+        if (token !== loadRequestToken) return;
+        const typedBlob = mime && !rawBlob.type ? new Blob([rawBlob], { type: mime }) : rawBlob;
+        const blobUrl = URL.createObjectURL(typedBlob);
+        activeBlobUrl = blobUrl;
+        activeBlobTrackUrl = track.url;
+        lastAudioProgressAt = 0;
+        lastSeenAudioTime = -1;
+        if (isRestrictedAudioEnv) {
+          replaceAudioElement(blobUrl);
+        } else {
+          player.audio.pause();
+          player.audio.src = blobUrl;
+        }
+        await player.audio.play().catch((e) => {
+          if (token !== loadRequestToken) return;
+          if (e && e.name === 'AbortError') return;
+          player.dom.player?.classList.remove('buffering');
+          showToast(`blob播放失败 (${ext} · can:${canPlay})`, e?.message || '请再点一次播放');
+        });
+      } catch (e) {
+        if (token !== loadRequestToken || (e && e.name === 'AbortError')) return;
+        player.dom.player?.classList.remove('buffering');
+        showToast(`兼容下载失败 (${ext})`, e?.message || initialErrMsg || '网络异常');
+      } finally {
+        if (blobFallbackAbort === ctrl) blobFallbackAbort = null;
+      }
+    }
 
     function applyTheme(themeName) {
       const resolvedName = playerConfig.themes[themeName] ? themeName : playerConfig.defaultTheme;
@@ -1100,8 +1181,11 @@
       if (player.dom.totalDurationEl) player.dom.totalDurationEl.textContent = '0:00';
 
       const requestToken = ++loadRequestToken;
-      const srcChanged = player.audio.getAttribute('src') !== trackToLoad.url;
+      const isUsingBlobForTrack = Boolean(activeBlobUrl && activeBlobTrackUrl === trackToLoad.url);
+      const targetSrc = isUsingBlobForTrack ? activeBlobUrl : trackToLoad.url;
+      const srcChanged = player.audio.getAttribute('src') !== targetSrc;
       if (srcChanged) {
+        clearActiveBlobFallback();
         lastAudioProgressAt = 0;
         lastSeenAudioTime = -1;
         if (isRestrictedAudioEnv && player.audio.getAttribute('src')) {
@@ -1132,6 +1216,7 @@
       updateLikeBtn();
 
       if (shouldPlay) {
+        wantPlay = true;
         if (srcChanged || player.audio.readyState < 3) {
           player.dom.player?.classList.add('buffering');
         }
@@ -1148,6 +1233,7 @@
           }
         });
       } else {
+        wantPlay = false;
         player.dom.player?.classList.remove('buffering');
       }
 
@@ -1211,8 +1297,10 @@
         player.audioContext.resume();
       }
       if (player.audio.paused) {
+        wantPlay = true;
         player.audio.play().catch((e) => console.error('Playback failed:', e));
       } else {
+        wantPlay = false;
         player.audio.pause();
       }
     };
@@ -1373,11 +1461,20 @@
         const extMatch = track?.url?.match(/\.(ogg|flac|mp3|m4a|wav|mp4)(?:[?#]|$)/i);
         const ext = extMatch ? `.${extMatch[1].toLowerCase()}` : '?';
         const mode = isRestrictedAudioEnv ? 'compat' : 'std';
+        const isBlobAttempt = audioEl.getAttribute('src')?.startsWith('blob:');
+        const mime = track ? getMimeForUrl(track.url) : '';
+        const canPlay = mime ? (audioEl.canPlayType(mime) || 'no') : '?';
         const reason = errLabels[errCode] || '未知错误';
-        console.error('Audio playback error:', errCode, errMsg, mode, track?.url);
+        console.error('Audio playback error:', errCode, errMsg, mode, isBlobAttempt ? 'blob' : 'direct', 'can:' + canPlay, track?.url);
+
+        if (errCode === 4 && wantPlay && !isBlobAttempt && track && blobFallbackAttemptedForToken !== loadRequestToken) {
+          tryBlobFallback(track, loadRequestToken, ext, errMsg);
+          return;
+        }
+
         showToast(
-          `失败 (${errCode ?? '?'} · ${ext} · ${mode})`,
-          errMsg ? errMsg.slice(0, 60) : reason
+          `${isBlobAttempt ? 'blob' : ''}失败 (${errCode ?? '?'} · ${ext} · can:${canPlay})`,
+          errMsg ? errMsg.slice(0, 80) : `${reason} (${mode})`
         );
       });
 

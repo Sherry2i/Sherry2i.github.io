@@ -474,11 +474,11 @@
 }
 
 #music-player #toast-song-title {
-  font-size: 0.9rem;
+  font-size: 0.85rem;
   color: var(--primary-text);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  white-space: normal;
+  word-break: break-word;
+  line-height: 1.3;
 }
 
 #music-player #playlist-modal,
