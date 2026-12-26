@@ -40,7 +40,9 @@
     '.holo-deck-root',
     '.holo-deck-root *',
     '.holo-dice-root',
-    '.holo-dice-root *'
+    '.holo-dice-root *',
+    '.shyi-toolbox-root',
+    '.shyi-toolbox-root *'
   ].join(', ');
 
   const reducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');

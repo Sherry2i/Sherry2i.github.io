@@ -1,25 +1,28 @@
-/* 右侧抽拉式全息炫彩 3D 骰子组件（置于全息扑克抽屉正上方）— 全部选择器以 .holo-dice- 前缀隔离 */
+/* 液态星云水晶骰组件（已并入右下角统一百宝箱抽屉）— 全部选择器以 .holo-dice- 前缀隔离 */
 
 @property --holo-dice-glow-a {
   syntax: "<color>";
   inherits: false;
-  initial-value: rgba(139, 123, 255, 0.42);
+  initial-value: rgba(139, 123, 255, 0.44);
 }
 
 @property --holo-dice-glow-b {
   syntax: "<color>";
   inherits: false;
-  initial-value: rgba(56, 189, 248, 0.24);
+  initial-value: rgba(56, 189, 248, 0.26);
 }
 
 .holo-dice-root,
 .holo-dice-root *,
 .holo-dice-root *::before,
-.holo-dice-root *::after {
+.holo-dice-root *::after,
+.holo-dice-panel,
+.holo-dice-panel * {
   box-sizing: border-box;
 }
 
-.holo-dice-root {
+.holo-dice-root,
+.holo-dice-panel {
   --holo-dice-bg: rgba(18, 25, 45, 0.94);
   --holo-dice-border: rgba(255, 255, 255, 0.12);
   --holo-dice-text: #f4f6fb;
@@ -34,143 +37,149 @@
   -webkit-user-select: none;
 }
 
-/* ==================== 右侧耳标 + 抽屉（卡牌耳标正上方） ==================== */
+/* ==================== 百宝箱内「星云水晶骰」极简 Tab 面板 ==================== */
 
-.holo-dice-dock {
-  position: fixed;
-  right: 0;
-  bottom: 102px; /* 卡牌耳标 16px + 76px + 10px 间距 */
-  z-index: 33;
-  display: flex;
-  flex-direction: row-reverse;
-  align-items: flex-end;
-  pointer-events: none;
-  transition: bottom 0.36s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.holo-dice-dock.is-player-open {
-  bottom: 190px; /* 音乐条展开后卡牌耳标在 104px + 76px + 10px 间距 */
-}
-
-.holo-dice-ear {
-  pointer-events: auto;
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 42px;
-  height: 76px;
-  padding: 0;
-  border: 1px solid var(--holo-dice-border);
-  border-right: none;
-  border-radius: 12px 0 0 12px;
-  background: var(--holo-dice-bg);
-  color: var(--holo-dice-text);
-  box-shadow:
-    0 12px 36px rgba(0, 0, 0, 0.36),
-    0 0 0 1px rgba(255, 255, 255, 0.04),
-    inset 0 1px 0 rgba(255, 255, 255, 0.08);
-  cursor: pointer;
-  overflow: hidden;
-  transition:
-    color 0.2s ease,
-    border-color 0.22s ease,
-    background-color 0.25s ease,
-    box-shadow 0.25s ease;
-}
-
-.holo-dice-ear::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: radial-gradient(circle at 0% 50%, rgba(139, 123, 255, 0.22), transparent 68%);
-  opacity: 0;
-  transition: opacity 0.25s ease;
-  pointer-events: none;
-}
-
-.holo-dice-ear:hover,
-.holo-dice-ear:focus-visible,
-.holo-dice-dock.is-open .holo-dice-ear {
-  color: var(--holo-dice-accent);
-  border-color: rgba(139, 123, 255, 0.45);
-  box-shadow:
-    0 12px 36px rgba(0, 0, 0, 0.42),
-    0 0 18px rgba(139, 123, 255, 0.22),
-    inset 0 1px 0 rgba(255, 255, 255, 0.14);
-}
-
-.holo-dice-ear:hover::before,
-.holo-dice-dock.is-open .holo-dice-ear::before {
-  opacity: 1;
-}
-
-.holo-dice-ear:focus-visible {
-  outline: 2px solid #a99eff;
-  outline-offset: -3px;
-}
-
-.holo-dice-ear-icon {
-  position: relative;
-  z-index: 1;
-  width: 22px;
-  height: 22px;
-  display: block;
-}
-
-.holo-dice-drawer {
-  pointer-events: none;
-  width: 236px;
-  padding: 13px 13px 12px;
-  border: 1px solid var(--holo-dice-border);
-  border-right: none;
-  border-radius: 16px 0 0 16px;
-  background: rgba(16, 22, 42, 0.94);
-  box-shadow:
-    0 20px 54px rgba(0, 0, 0, 0.48),
-    inset 0 1px 0 rgba(255, 255, 255, 0.08);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
+.holo-dice-panel {
   display: flex;
   flex-direction: column;
-  gap: 9px;
-  opacity: 0;
-  transform: translate3d(28px, 0, 0) scale(0.96);
-  transform-origin: right bottom;
-  transition:
-    transform 0.36s var(--holo-dice-ease-back),
-    opacity 0.22s ease;
+  align-items: center;
+  gap: 10px;
+  padding-top: 2px;
 }
 
-.holo-dice-dock.is-open .holo-dice-drawer {
-  pointer-events: auto;
-  opacity: 1;
-  transform: translate3d(0, 0, 0) scale(1);
-}
-
-.holo-dice-drawer-header {
+.holo-dice-panel-head {
+  width: 100%;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 6px;
+  gap: 8px;
 }
 
-.holo-dice-drawer-title {
-  font-size: 12.5px;
-  font-weight: 600;
-  color: var(--holo-dice-text);
-  letter-spacing: 0.02em;
+.holo-dice-panel-sub {
+  font-size: 11.5px;
+  color: var(--holo-dice-muted);
 }
 
 .holo-dice-range-badge {
   font-family: var(--holo-dice-mono);
   font-size: 10px;
-  color: #c8beff;
-  padding: 1px 6px;
+  color: #cfc6ff;
+  padding: 2px 7px;
   border-radius: 999px;
   background: rgba(139, 123, 255, 0.14);
-  border: 1px solid rgba(139, 123, 255, 0.28);
+  border: 1px solid rgba(167, 153, 255, 0.28);
   white-space: nowrap;
+}
+
+/* 抽屉内实时 3D 水晶骰预览 */
+.holo-dice-preview-btn {
+  position: relative;
+  width: 136px;
+  height: 136px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(139, 123, 255, 0.18) 0%, rgba(16, 22, 42, 0.1) 62%, transparent 74%);
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  transition: transform 0.22s var(--holo-dice-ease-back);
+}
+
+.holo-dice-preview-btn:hover {
+  transform: scale(1.05);
+}
+
+.holo-dice-preview-btn:focus-visible {
+  outline: 2px solid #a99eff;
+  outline-offset: 4px;
+}
+
+.holo-dice-preview-canvas {
+  display: block;
+  width: 136px;
+  height: 136px;
+}
+
+.holo-dice-preview-fallback {
+  display: none;
+  width: 96px;
+  height: 96px;
+}
+
+.holo-dice-panel.is-fallback .holo-dice-preview-canvas {
+  display: none;
+}
+
+.holo-dice-panel.is-fallback .holo-dice-preview-fallback {
+  display: block;
+}
+
+.holo-dice-roll-cta {
+  width: 100%;
+  padding: 8px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(139, 123, 255, 0.45);
+  background: linear-gradient(135deg, rgba(139, 123, 255, 0.26), rgba(56, 189, 248, 0.14));
+  color: #f4f2ff;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 0.16s ease, border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
+}
+
+.holo-dice-roll-cta:hover {
+  transform: translateY(-1px);
+  border-color: rgba(196, 182, 255, 0.72);
+  background: linear-gradient(135deg, rgba(139, 123, 255, 0.42), rgba(56, 189, 248, 0.24));
+  box-shadow: 0 6px 18px rgba(139, 123, 255, 0.28);
+}
+
+/* 默认折叠的「高级跑团模式」 */
+.holo-dice-adv {
+  width: 100%;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  padding-top: 8px;
+}
+
+.holo-dice-adv-toggle {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 2px;
+  border: none;
+  background: transparent;
+  color: var(--holo-dice-muted);
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: color 0.16s ease;
+}
+
+.holo-dice-adv-toggle:hover {
+  color: var(--holo-dice-text);
+}
+
+.holo-dice-adv-chevron {
+  font-size: 10px;
+  transition: transform 0.22s ease;
+}
+
+.holo-dice-adv.is-open .holo-dice-adv-chevron {
+  transform: rotate(180deg);
+}
+
+.holo-dice-adv-body {
+  display: none;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px 0 2px;
+  width: 100%;
+}
+
+.holo-dice-adv.is-open .holo-dice-adv-body {
+  display: flex;
 }
 
 .holo-dice-formula-bar {
@@ -178,24 +187,27 @@
   align-items: center;
   justify-content: space-between;
   gap: 6px;
-  padding: 6px 9px;
+  padding: 6px 8px;
   border-radius: 10px;
-  background: rgba(10, 14, 28, 0.72);
+  background: rgba(9, 13, 26, 0.72);
   border: 1px solid rgba(255, 255, 255, 0.08);
+  width: 100%;
+  min-width: 0;
 }
 
 .holo-dice-formula-text {
   font-family: var(--holo-dice-mono);
-  font-size: 11px;
+  font-size: 10.5px;
   color: #f0edff;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  min-width: 0;
 }
 
 .holo-dice-clear-btn {
   flex-shrink: 0;
-  padding: 2px 6px;
+  padding: 2px 7px;
   border-radius: 6px;
   border: 1px solid rgba(255, 255, 255, 0.1);
   background: rgba(255, 255, 255, 0.05);
@@ -212,8 +224,9 @@
 
 .holo-dice-type-grid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 5px;
+  width: 100%;
 }
 
 .holo-dice-type-btn {
@@ -266,6 +279,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
+  width: 100%;
 }
 
 .holo-dice-preset-btn {
@@ -286,66 +300,71 @@
   background: rgba(139, 123, 255, 0.16);
 }
 
-.holo-dice-mod-row {
+/* 修复修正值行布局：对称网格，绝不贴边溢出 */
+.holo-dice-mod-box {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  width: 100%;
+  padding: 7px 8px;
+  border-radius: 10px;
+  background: rgba(9, 13, 26, 0.52);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.holo-dice-mod-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 6px;
-  font-size: 11px;
+  font-size: 10.5px;
   color: var(--holo-dice-muted);
 }
 
-.holo-dice-mod-controls {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
+.holo-dice-mod-val {
+  font-family: var(--holo-dice-mono);
+  font-size: 11px;
+  font-weight: 700;
+  color: #f0edff;
+}
+
+.holo-dice-mod-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+  width: 100%;
 }
 
 .holo-dice-mod-btn {
-  width: 22px;
-  height: 20px;
+  width: 100%;
+  height: 24px;
   padding: 0;
   border-radius: 6px;
   border: 1px solid rgba(255, 255, 255, 0.12);
   background: rgba(255, 255, 255, 0.05);
   color: var(--holo-dice-text);
   font-family: var(--holo-dice-mono);
-  font-size: 12px;
+  font-size: 10.5px;
   line-height: 1;
   cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
 }
 
 .holo-dice-mod-btn:hover {
   border-color: rgba(167, 153, 255, 0.55);
-  background: rgba(139, 123, 255, 0.2);
+  background: rgba(139, 123, 255, 0.22);
 }
 
-.holo-dice-mod-val {
-  min-width: 34px;
-  text-align: center;
+.holo-dice-drawer-history {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
   font-family: var(--holo-dice-mono);
-  font-size: 11px;
-  color: var(--holo-dice-text);
+  font-size: 9.5px;
+  color: rgba(167, 176, 197, 0.78);
 }
 
-.holo-dice-roll-cta {
-  width: 100%;
-  padding: 7px 12px;
-  border-radius: 999px;
-  border: 1px solid rgba(139, 123, 255, 0.45);
-  background: linear-gradient(135deg, rgba(139, 123, 255, 0.26), rgba(56, 189, 248, 0.14));
-  color: #f4f2ff;
-  font-size: 12px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: transform 0.16s ease, border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
-}
-
-.holo-dice-roll-cta:hover {
-  transform: translateY(-1px);
-  border-color: rgba(196, 182, 255, 0.72);
-  background: linear-gradient(135deg, rgba(139, 123, 255, 0.42), rgba(56, 189, 248, 0.24));
-  box-shadow: 0 6px 18px rgba(139, 123, 255, 0.28);
+.holo-dice-drawer-history:empty {
+  display: none;
 }
 
 /* ==================== 居中 3D 投掷弹窗 ==================== */
@@ -379,8 +398,8 @@
   position: absolute;
   left: 50%;
   top: 42%;
-  width: min(680px, 110vw);
-  height: min(680px, 110vw);
+  width: min(700px, 110vw);
+  height: min(700px, 110vw);
   transform: translate(-50%, -50%);
   border-radius: 50%;
   pointer-events: none;
@@ -390,69 +409,83 @@
     var(--holo-dice-glow-b) 36%,
     transparent 70%
   );
-  filter: blur(34px);
-  opacity: 0.74;
+  filter: blur(36px);
+  opacity: 0.76;
   transition:
-    --holo-dice-glow-a 0.65s ease,
-    --holo-dice-glow-b 0.65s ease,
+    --holo-dice-glow-a 0.55s ease,
+    --holo-dice-glow-b 0.55s ease,
     opacity 0.4s ease;
 }
 
 .holo-dice-modal[data-foil="prism"] .holo-dice-ambient-glow {
-  --holo-dice-glow-a: rgba(139, 123, 255, 0.46);
-  --holo-dice-glow-b: rgba(56, 189, 248, 0.26);
+  --holo-dice-glow-a: rgba(139, 123, 255, 0.48);
+  --holo-dice-glow-b: rgba(56, 189, 248, 0.28);
 }
 
 .holo-dice-modal[data-foil="aurora"] .holo-dice-ambient-glow {
-  --holo-dice-glow-a: rgba(45, 212, 191, 0.38);
-  --holo-dice-glow-b: rgba(232, 121, 249, 0.28);
+  --holo-dice-glow-a: rgba(45, 212, 191, 0.42);
+  --holo-dice-glow-b: rgba(232, 121, 249, 0.30);
 }
 
 .holo-dice-modal[data-foil="gold"] .holo-dice-ambient-glow {
-  --holo-dice-glow-a: rgba(245, 190, 72, 0.4);
-  --holo-dice-glow-b: rgba(180, 115, 28, 0.24);
+  --holo-dice-glow-a: rgba(245, 190, 72, 0.42);
+  --holo-dice-glow-b: rgba(180, 115, 28, 0.26);
 }
 
-.holo-dice-close {
+.holo-dice-top-actions {
   position: fixed;
   top: 20px;
   right: 20px;
   z-index: 2015;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.holo-dice-icon-btn {
   width: 40px;
   height: 40px;
   border-radius: 50%;
   border: 1px solid rgba(255, 255, 255, 0.16);
   background: rgba(18, 25, 45, 0.78);
   color: var(--holo-dice-text);
-  font-size: 22px;
+  font-size: 16px;
   line-height: 1;
   display: grid;
   place-items: center;
   cursor: pointer;
-  transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
+  transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.2s ease, color 0.2s ease;
 }
 
-.holo-dice-close:hover {
+.holo-dice-icon-btn:hover {
   background: rgba(139, 123, 255, 0.24);
   border-color: rgba(190, 178, 255, 0.55);
   transform: scale(1.06);
 }
 
-.holo-dice-close:focus-visible {
+.holo-dice-icon-btn:focus-visible {
   outline: 2px solid #a99eff;
   outline-offset: 3px;
 }
 
-/* ==================== 3D WebGL 骰台 ==================== */
+.holo-dice-icon-btn.is-muted {
+  color: rgba(167, 176, 197, 0.58);
+}
+
+.holo-dice-close {
+  font-size: 22px;
+}
+
+/* ==================== 3D WebGL 液态水晶骰台 ==================== */
 
 .holo-dice-stage {
   position: relative;
   z-index: 2;
   width: min(560px, 92vw);
-  height: min(300px, 42vh);
+  height: min(310px, 43vh);
   border-radius: 22px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  background: radial-gradient(ellipse at 50% 55%, rgba(28, 36, 68, 0.38), rgba(8, 12, 24, 0.24) 70%);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: radial-gradient(ellipse at 50% 58%, rgba(30, 38, 72, 0.42), rgba(8, 12, 24, 0.24) 72%);
   cursor: grab;
   touch-action: none;
   outline: none;
@@ -470,26 +503,64 @@
 }
 
 .holo-dice-stage.is-crit {
-  border-color: rgba(253, 224, 71, 0.45);
-  box-shadow: 0 0 42px rgba(250, 204, 21, 0.24), inset 0 0 32px rgba(250, 204, 21, 0.12);
+  border-color: rgba(253, 224, 71, 0.48);
+  box-shadow: 0 0 42px rgba(250, 204, 21, 0.24), inset 0 0 32px rgba(250, 204, 21, 0.14);
+}
+
+/* 台面落桌全息涟漪 */
+.holo-dice-ripple-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.holo-dice-ripple {
+  position: absolute;
+  left: 50%;
+  top: 76%;
+  width: 240px;
+  height: 54px;
+  border-radius: 50%;
+  border: 1.5px solid var(--holo-dice-glow-a);
+  box-shadow: 0 0 18px var(--holo-dice-glow-a);
+  transform: translate(-50%, -50%) scale(0.25);
+  opacity: 0.78;
+  animation: holo-dice-ripple-out 0.72s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes holo-dice-ripple-out {
+  0% {
+    transform: translate(-50%, -50%) scale(0.22);
+    opacity: 0.78;
+  }
+  100% {
+    transform: translate(-50%, -50%) scale(1.75);
+    opacity: 0;
+  }
 }
 
 .holo-dice-canvas {
+  position: relative;
+  z-index: 1;
   display: block;
   width: 100%;
   height: 100%;
 }
 
-/* 无 WebGL 降级展示 */
+/* 高质量几何多面体 SVG 降级（清晰区分 D4..D100 轮廓 + 镀膜色联动） */
 .holo-dice-fallback-grid {
   display: none;
+  position: relative;
+  z-index: 1;
   width: 100%;
   height: 100%;
   padding: 20px;
   align-items: center;
   justify-content: center;
   flex-wrap: wrap;
-  gap: 14px;
+  gap: 16px;
+  perspective: 900px;
 }
 
 .holo-dice-root.is-fallback .holo-dice-canvas {
@@ -500,34 +571,48 @@
   display: flex;
 }
 
-.holo-dice-fallback-die {
-  width: 78px;
-  height: 78px;
-  border-radius: 16px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  border: 1px solid rgba(206, 196, 255, 0.45);
-  background:
-    conic-gradient(from 45deg, rgba(139, 123, 255, 0.28), rgba(56, 189, 248, 0.2), rgba(244, 114, 182, 0.24), rgba(139, 123, 255, 0.28)),
-    rgba(19, 25, 51, 0.46);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  box-shadow: 0 14px 30px rgba(0, 0, 0, 0.36);
+/* 降级模式自动隐藏「拖动自由旋转观察」提示 */
+.holo-dice-root.is-fallback .holo-dice-tip-drag {
+  display: none;
 }
 
-.holo-dice-fallback-val {
+.holo-dice-svg-die {
+  position: relative;
+  width: 96px;
+  height: 96px;
+  display: grid;
+  place-items: center;
+  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+  transform-style: preserve-3d;
+}
+
+.holo-dice-svg-die:hover {
+  transform: rotateX(12deg) rotateY(-14deg) scale(1.06);
+}
+
+.holo-dice-svg-die svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.holo-dice-svg-val {
+  position: absolute;
   font-family: var(--holo-dice-mono);
-  font-size: 24px;
+  font-size: 22px;
   font-weight: 700;
   color: #fff;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.65);
+  pointer-events: none;
 }
 
-.holo-dice-fallback-lbl {
+.holo-dice-svg-sub {
+  position: absolute;
+  bottom: 2px;
   font-family: var(--holo-dice-mono);
-  font-size: 10px;
-  color: #c8beff;
+  font-size: 9px;
+  color: rgba(226, 220, 255, 0.8);
+  pointer-events: none;
 }
 
 /* ==================== 结果 HUD & 组合栏 ==================== */
@@ -567,6 +652,10 @@
 .holo-dice-total.is-rolling {
   color: #a99eff;
   opacity: 0.72;
+}
+
+.holo-dice-total.is-flash {
+  transform: scale(1.16);
 }
 
 .holo-dice-total.is-crit {
@@ -731,13 +820,8 @@
 }
 
 @media (max-width: 520px) {
-  .holo-dice-drawer {
-    width: 214px;
-    padding: 11px 11px 10px;
-  }
-
   .holo-dice-stage {
-    height: min(240px, 34vh);
+    height: min(250px, 36vh);
   }
 
   .holo-dice-total {
@@ -750,15 +834,20 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .holo-dice-dock,
-  .holo-dice-drawer,
   .holo-dice-modal,
   .holo-dice-ambient-glow,
   .holo-dice-stage,
   .holo-dice-total,
   .holo-dice-btn,
   .holo-dice-foil-btn,
-  .holo-dice-close {
+  .holo-dice-icon-btn,
+  .holo-dice-preview-btn,
+  .holo-dice-svg-die {
     transition: none;
+  }
+
+  .holo-dice-ripple {
+    animation: none;
+    display: none;
   }
 }

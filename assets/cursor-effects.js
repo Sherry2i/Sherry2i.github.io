@@ -77,18 +77,12 @@
   };
 
   const updateTipLine = () => {
-    if (!tooltipBox) {
-      tipLine.style.opacity = '0';
-      return;
-    }
-    const endX = Math.max(tooltipBox.left, Math.min(pointerX, tooltipBox.left + tooltipBox.width));
-    const endY = Math.max(tooltipBox.top, Math.min(pointerY, tooltipBox.top + tooltipBox.height));
-    setLine(tipLine, pointerX, pointerY, endX, endY);
+    tipLine.style.opacity = '0';
   };
 
   const placeTooltip = () => {
     const margin = 10;
-    const gap = 24;
+    const gap = 14;
     const width = tooltip.offsetWidth;
     const height = tooltip.offsetHeight;
     const maxX = Math.max(margin, window.innerWidth - width - margin);
@@ -182,7 +176,7 @@
     const wasClicked = Boolean(target && target === clickedTarget);
     const isClickable = !isDisabled && Boolean(target?.matches(clickableSelector));
     const tip = target?.dataset.cursorTip || '';
-    const showTip = Boolean(tip) && !wasClicked;
+    const showTip = Boolean(tip) && !wasClicked && !pointerDown;
 
     effect.classList.toggle('is-targeted', Boolean(target) && !wasClicked);
     effect.classList.toggle('is-clickable', isClickable || (isInput && !isDisabled));
@@ -317,6 +311,7 @@
     clickedTarget = null;
     movePointer(event);
     effect.classList.add('is-pressed');
+    effect.classList.remove('is-tooltip-visible');
   };
 
   const handlePointerUp = (event) => {

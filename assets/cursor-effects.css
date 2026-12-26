@@ -120,29 +120,29 @@ html.cursor-effect-enabled * {
 }
 
 .cursor-effect__tip-line {
-  z-index: 1;
-  background: linear-gradient(90deg, transparent, var(--effect-color));
+  display: none;
+  opacity: 0;
 }
 
 .cursor-effect__tooltip {
   position: fixed;
   z-index: 3;
-  max-width: min(36vw, 280px);
-  padding: 8px 12px;
-  border: 1px solid rgb(244 246 251 / 42%);
-  border-radius: 6px;
-  background: rgb(11 16 32 / 94%);
-  color: #f4f6fb;
-  font-size: 13px;
-  line-height: 1.5;
-  white-space: normal;
+  max-width: min(36vw, 240px);
+  padding: 5px 11px;
+  border: 1px solid rgb(167 153 255 / 26%);
+  border-radius: 999px;
+  background: rgb(16 22 42 / 86%);
+  box-shadow: 0 8px 22px rgb(0 0 0 / 34%), inset 0 1px 0 rgb(255 255 255 / 8%);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  color: #edeaff;
+  font-size: 12px;
+  line-height: 1.35;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
   opacity: 0;
-  transform: scale(0.96);
-  transition: opacity 140ms ease, transform 140ms ease;
-}
-
-.cursor-effect.is-tooltip-visible .cursor-effect__tip-line {
-  opacity: 1;
+  transform: scale(0.95);
+  transition: opacity 140ms ease, transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .cursor-effect.is-tooltip-visible .cursor-effect__tooltip {
@@ -151,7 +151,7 @@ html.cursor-effect-enabled * {
 }
 
 .cursor-effect.is-clickable {
-  --effect-color: #3498db;
+  --effect-color: #8b7bff;
 }
 
 .cursor-effect.is-clickable .cursor-effect__dot,
@@ -167,7 +167,7 @@ html.cursor-effect-enabled * {
 }
 
 .cursor-effect.is-clickable .cursor-effect__dot {
-  background: rgb(52 152 219 / 75%);
+  background: rgb(139 123 255 / 82%);
 }
 
 .cursor-effect.is-input .cursor-effect__dot {
@@ -177,24 +177,26 @@ html.cursor-effect-enabled * {
 }
 
 .cursor-effect.is-tip {
-  --effect-color: #48d597;
+  --effect-color: #a99eff;
 }
 
 .cursor-effect.is-disabled {
-  --effect-color: #ff4d4d;
+  --effect-color: #ff6b7a;
 }
 
 .cursor-effect.is-pressed .cursor-effect__dot {
-  width: 50px;
-  height: 50px;
-  background: transparent;
-  box-shadow: none;
-  backdrop-filter: invert(100%);
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: rgb(139 123 255 / 18%);
+  border: 1.5px solid rgb(206 196 255 / 58%);
+  box-shadow: 0 0 12px rgb(139 123 255 / 26%);
+  backdrop-filter: none;
   transition: width 100ms ease, height 100ms ease, background-color 100ms ease;
 }
 
 .cursor-effect.is-pressed.is-clickable .cursor-effect__dot {
-  background: rgb(52 152 219 / 75%);
+  background: rgb(139 123 255 / 28%);
 }
 
 .cursor-effect.is-clicked .cursor-effect__ring-border {

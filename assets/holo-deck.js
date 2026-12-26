@@ -32,6 +32,8 @@
     uniform vec2 uTilt;
     uniform float uFoilMode;
     uniform float uTime;
+    uniform float uMusicPulse;
+    uniform sampler2D uBackArt;
 
     float hash21(vec2 p) {
       p = fract(p * vec2(123.34, 456.21));
@@ -143,22 +145,31 @@
       float starCore = smoothstep(0.068, 0.012, sRad) * (0.45 + 0.55 * abs(cos(sAng * 4.0)));
       float centerMedallion = clamp(starOuter + starRing + starCore, 0.0, 1.0);
 
+      // 精细雕花防伪纹饰纹理（R = 双层暗金/镭射内边框 + 斜向雕花 + 四角卷草；G = SHYI.ME 居中暗纹徽标）
+      vec3 backArt = texture2D(uBackArt, uv).rgb;
+      float engraveFine = backArt.r;
+      float watermarkText = backArt.g;
+
       // 衍射基底流光叠加
       float foilBg = (0.28 + 0.24 * grating) * insideFrame;
-      col += foilCol * sheenStrength * foilBg * 0.62;
-      col += foilCol * lattice * (0.10 + 0.42 * sheenStrength);
+      col += foilCol * sheenStrength * foilBg * 0.56;
+      col += foilCol * lattice * (0.08 + 0.36 * sheenStrength);
 
-      // 边框与中心星徽高亮镀膜
-      float ornament = clamp(outerLine + innerLine * 0.85 + cornerRing * 0.85 + cornerDiamond * 0.65 + centerMedallion, 0.0, 1.0);
+      // 边框、雕花底纹、四角纹饰与中心星徽高亮镀膜
+      float ornament = clamp(outerLine + innerLine * 0.85 + cornerRing * 0.85 + cornerDiamond * 0.65 + centerMedallion * 0.85, 0.0, 1.0);
+      vec3 goldTrim = mix(vec3(0.88, 0.72, 0.38), foilCol, 0.52);
       vec3 ornamentCol = mix(foilCol, vec3(0.98, 0.97, 1.0), 0.34);
-      col += ornamentCol * ornament * (0.28 + 0.95 * sheenStrength);
+      col += ornamentCol * ornament * (0.24 + 0.85 * sheenStrength);
+      col += goldTrim * engraveFine * (0.22 + 0.88 * sheenStrength);
+      col += mix(vec3(0.98, 0.96, 1.0), foilCol, 0.38) * watermarkText * (0.34 + 0.95 * sheenStrength);
 
-      // 三层视差星点（随 tilt 不同倍率位移）
+      // 三层视差星点（随 tilt 不同倍率位移，随音乐播放态轻柔呼吸）
+      float musicAmp = 1.0 + uMusicPulse * 0.42;
       float stars = 0.0;
       stars += starLayer(uv, vec2(18.0, 25.0), uTilt * vec2(0.45, -0.45), 0.94, 0.4) * 0.45;
       stars += starLayer(uv, vec2(28.0, 39.0), uTilt * vec2(0.95, -0.95), 0.955, 0.7) * 0.68;
       stars += starLayer(uv, vec2(42.0, 58.0), uTilt * vec2(1.65, -1.65), 0.97, 1.0) * 0.92;
-      col += mix(vec3(0.94, 0.95, 1.0), foilCol, 0.42) * stars * (0.45 + 0.65 * sheenStrength);
+      col += mix(vec3(0.94, 0.95, 1.0), foilCol, 0.42) * stars * (0.45 + 0.65 * sheenStrength) * musicAmp;
 
       // 微镜闪粉（Glitter）：约 90×126 网格，半数留空，pow(..., 240.0) 极窄镜面闪烁
       vec2 gGrid = vec2(90.0, 126.0);
@@ -179,7 +190,7 @@
         float gSpec = pow(max(dot(facing, H), 0.0), 240.0);
         float gBias = hash21(gCell + 71.5);
         vec3 sparkCol = mix(foilPalette(gBias + uTilt.x * 0.35 + uTilt.y * 0.25, uFoilMode), vec3(1.0), 0.42);
-        col += sparkCol * gDisc * gSpec * 4.8 * (0.55 + 0.75 * insideFrame);
+        col += sparkCol * gDisc * gSpec * (4.8 * (1.0 + uMusicPulse * 0.55)) * (0.55 + 0.75 * insideFrame);
       }
 
       // 柔和镜面高光斑
@@ -565,7 +576,23 @@
     dctx.setLineDash([]);
     dctx.restore();
 
-    // 中央浮雕主花色 / Joker 星冠
+    // 经典扑克牌点数（2–10）标准对称排布坐标（归一化至牌面内区 [-1..1]）
+    const PIP_LAYOUTS = {
+      '2': [[0, -0.78], [0, 0.78, 1]],
+      '3': [[0, -0.78], [0, 0], [0, 0.78, 1]],
+      '4': [[-0.58, -0.76], [0.58, -0.76], [-0.58, 0.76, 1], [0.58, 0.76, 1]],
+      '5': [[-0.58, -0.76], [0.58, -0.76], [0, 0], [-0.58, 0.76, 1], [0.58, 0.76, 1]],
+      '6': [[-0.58, -0.76], [0.58, -0.76], [-0.58, 0], [0.58, 0], [-0.58, 0.76, 1], [0.58, 0.76, 1]],
+      '7': [[-0.58, -0.76], [0.58, -0.76], [0, -0.38], [-0.58, 0], [0.58, 0], [-0.58, 0.76, 1], [0.58, 0.76, 1]],
+      '8': [[-0.58, -0.76], [0.58, -0.76], [0, -0.38], [-0.58, 0], [0.58, 0], [0, 0.38, 1], [-0.58, 0.76, 1], [0.58, 0.76, 1]],
+      '9': [[-0.58, -0.82], [0.58, -0.82], [-0.58, -0.28], [0.58, -0.28], [0, 0], [-0.58, 0.28, 1], [0.58, 0.28, 1], [-0.58, 0.82, 1], [0.58, 0.82, 1]],
+      '10': [[-0.58, -0.82], [0.58, -0.82], [0, -0.54], [-0.58, -0.28], [0.58, -0.28], [-0.58, 0.28, 1], [0.58, 0.28, 1], [0, 0.54, 1], [-0.58, 0.82, 1], [0.58, 0.82, 1]]
+    };
+
+    const pipPositions = PIP_LAYOUTS[card.rank] || null;
+    const isCourt = card.rank === 'J' || card.rank === 'Q' || card.rank === 'K';
+
+    // 中央花色群（2–10 标准对称排布 / A 巨型浮雕徽章 / JQK 华丽宫廷徽章 / Joker 星芒冠冕）
     dctx.save();
     const mainGrad = dctx.createLinearGradient(TEX_W * 0.3, TEX_H * 0.3, TEX_W * 0.72, TEX_H * 0.7);
     mainGrad.addColorStop(0, '#ffffff');
@@ -573,35 +600,84 @@
     mainGrad.addColorStop(0.75, palette.accent);
     mainGrad.addColorStop(1, '#31265f');
 
-    dctx.shadowColor = palette.glow;
-    dctx.shadowBlur = 32;
-    traceSuit(dctx, card.suit, TEX_W / 2, TEX_H / 2, isJoker ? 124 : 118);
-    dctx.fillStyle = mainGrad;
-    dctx.fill();
-
-    dctx.shadowBlur = 0;
-    dctx.strokeStyle = 'rgba(255, 255, 255, 0.72)';
-    dctx.lineWidth = 2.8;
-    dctx.stroke();
-
-    // 内部刻面高光
-    traceSuit(dctx, card.suit, TEX_W / 2, TEX_H / 2, isJoker ? 80 : 74);
-    dctx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
-    dctx.lineWidth = 2;
-    dctx.stroke();
-
-    if (isJoker) {
-      dctx.beginPath();
-      dctx.arc(TEX_W / 2, TEX_H / 2, 30, 0, Math.PI * 2);
-      dctx.fillStyle = '#0e1326';
-      dctx.fill();
-      dctx.strokeStyle = '#ffffff';
-      dctx.lineWidth = 2.5;
+    if (pipPositions) {
+      const pipSize = pipPositions.length >= 8 ? 34 : 39;
+      pipPositions.forEach(([px, py, flip]) => {
+        const cx = TEX_W / 2 + px * 136;
+        const cy = TEX_H / 2 + py * 212;
+        dctx.save();
+        dctx.translate(cx, cy);
+        if (flip) dctx.rotate(Math.PI);
+        dctx.shadowColor = palette.glow;
+        dctx.shadowBlur = 18;
+        traceSuit(dctx, card.suit, 0, 0, pipSize);
+        dctx.fillStyle = mainGrad;
+        dctx.fill();
+        dctx.shadowBlur = 0;
+        dctx.strokeStyle = 'rgba(255, 255, 255, 0.65)';
+        dctx.lineWidth = 2;
+        dctx.stroke();
+        dctx.restore();
+      });
+    } else if (isCourt) {
+      // 宫廷牌（J / Q / K）：精致双线内框 + 上下字母纹章 + 中央花色雕塑
+      traceRoundRect(dctx, 134, 174, TEX_W - 268, TEX_H - 348, 22);
+      dctx.strokeStyle = palette.ink;
+      dctx.globalAlpha = 0.48;
+      dctx.lineWidth = 2;
       dctx.stroke();
+      dctx.globalAlpha = 1;
+
+      dctx.shadowColor = palette.glow;
+      dctx.shadowBlur = 28;
+      traceSuit(dctx, card.suit, TEX_W / 2, TEX_H / 2, 92);
+      dctx.fillStyle = mainGrad;
+      dctx.fill();
+      dctx.shadowBlur = 0;
+      dctx.strokeStyle = 'rgba(255, 255, 255, 0.72)';
+      dctx.lineWidth = 2.4;
+      dctx.stroke();
+
+      dctx.textAlign = 'center';
+      dctx.textBaseline = 'middle';
+      dctx.font = '700 44px "Poppins", "Segoe UI", sans-serif';
+      dctx.fillStyle = palette.ink;
+      dctx.fillText(card.rank, TEX_W / 2, 232);
+      dctx.save();
+      dctx.translate(TEX_W / 2, TEX_H - 232);
+      dctx.rotate(Math.PI);
+      dctx.fillText(card.rank, 0, 0);
+      dctx.restore();
+    } else {
+      dctx.shadowColor = palette.glow;
+      dctx.shadowBlur = 32;
+      traceSuit(dctx, card.suit, TEX_W / 2, TEX_H / 2, isJoker ? 124 : 118);
+      dctx.fillStyle = mainGrad;
+      dctx.fill();
+
+      dctx.shadowBlur = 0;
+      dctx.strokeStyle = 'rgba(255, 255, 255, 0.72)';
+      dctx.lineWidth = 2.8;
+      dctx.stroke();
+
+      traceSuit(dctx, card.suit, TEX_W / 2, TEX_H / 2, isJoker ? 80 : 74);
+      dctx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
+      dctx.lineWidth = 2;
+      dctx.stroke();
+
+      if (isJoker) {
+        dctx.beginPath();
+        dctx.arc(TEX_W / 2, TEX_H / 2, 30, 0, Math.PI * 2);
+        dctx.fillStyle = '#0e1326';
+        dctx.fill();
+        dctx.strokeStyle = '#ffffff';
+        dctx.lineWidth = 2.5;
+        dctx.stroke();
+      }
     }
     dctx.restore();
 
-    // 底部与顶部对称小徽记文字（K/Q/J/A 副标）
+    // 底部铭文
     dctx.save();
     dctx.textAlign = 'center';
     dctx.textBaseline = 'middle';
@@ -619,11 +695,9 @@
     depthCanvas.height = TEX_H;
     const zctx = depthCanvas.getContext('2d');
 
-    // 低灰度凹陷底板
     zctx.fillStyle = 'rgb(18, 18, 18)';
     zctx.fillRect(0, 0, TEX_W, TEX_H);
 
-    // 微弱放射底纹
     zctx.save();
     zctx.translate(TEX_W / 2, TEX_H / 2);
     zctx.strokeStyle = 'rgb(40, 40, 40)';
@@ -637,7 +711,6 @@
     }
     zctx.restore();
 
-    // 中灰度边框微凸
     zctx.strokeStyle = 'rgb(138, 138, 138)';
     zctx.lineWidth = 9;
     traceRoundRect(zctx, 20, 20, TEX_W - 40, TEX_H - 40, 24);
@@ -648,38 +721,71 @@
     traceRoundRect(zctx, 34, 34, TEX_W - 68, TEX_H - 68, 16);
     zctx.stroke();
 
-    // 内层拱形台座阶梯凸起
     traceRoundRect(zctx, 96, 130, TEX_W - 192, TEX_H - 260, 160);
-    zctx.fillStyle = 'rgb(96, 96, 96)';
+    zctx.fillStyle = 'rgb(92, 92, 92)';
     zctx.fill();
-    zctx.strokeStyle = 'rgb(165, 165, 165)';
+    zctx.strokeStyle = 'rgb(162, 162, 162)';
     zctx.lineWidth = 8;
     zctx.stroke();
 
-    // 圆环凸起
     zctx.save();
     zctx.translate(TEX_W / 2, TEX_H / 2);
-    zctx.strokeStyle = 'rgb(176, 176, 176)';
+    zctx.strokeStyle = 'rgb(172, 172, 172)';
     zctx.lineWidth = 7;
     zctx.beginPath();
     zctx.arc(0, 0, 162, 0, Math.PI * 2);
     zctx.stroke();
     zctx.restore();
 
-    // 中央主花色强烈浮雕凸起（多层坡面）
-    traceSuit(zctx, card.suit, TEX_W / 2, TEX_H / 2, isJoker ? 124 : 118);
-    zctx.fillStyle = 'rgb(218, 218, 218)';
-    zctx.fill();
+    if (pipPositions) {
+      const pipSize = pipPositions.length >= 8 ? 34 : 39;
+      pipPositions.forEach(([px, py, flip]) => {
+        const cx = TEX_W / 2 + px * 136;
+        const cy = TEX_H / 2 + py * 212;
+        zctx.save();
+        zctx.translate(cx, cy);
+        if (flip) zctx.rotate(Math.PI);
+        traceSuit(zctx, card.suit, 0, 0, pipSize);
+        zctx.fillStyle = 'rgb(236, 236, 236)';
+        zctx.fill();
+        zctx.restore();
+      });
+    } else if (isCourt) {
+      traceRoundRect(zctx, 134, 174, TEX_W - 268, TEX_H - 348, 22);
+      zctx.strokeStyle = 'rgb(178, 178, 178)';
+      zctx.lineWidth = 6;
+      zctx.stroke();
 
-    traceSuit(zctx, card.suit, TEX_W / 2, TEX_H / 2, isJoker ? 80 : 74);
-    zctx.fillStyle = 'rgb(252, 252, 252)';
-    zctx.fill();
-
-    if (isJoker) {
-      zctx.beginPath();
-      zctx.arc(TEX_W / 2, TEX_H / 2, 30, 0, Math.PI * 2);
-      zctx.fillStyle = 'rgb(150, 150, 150)';
+      traceSuit(zctx, card.suit, TEX_W / 2, TEX_H / 2, 92);
+      zctx.fillStyle = 'rgb(242, 242, 242)';
       zctx.fill();
+
+      // J/Q/K 字母保持浅微凸防止拉伸变形
+      zctx.save();
+      zctx.textAlign = 'center';
+      zctx.textBaseline = 'middle';
+      zctx.font = '700 44px "Poppins", "Segoe UI", sans-serif';
+      zctx.fillStyle = 'rgb(122, 122, 122)';
+      zctx.fillText(card.rank, TEX_W / 2, 232);
+      zctx.translate(TEX_W / 2, TEX_H - 232);
+      zctx.rotate(Math.PI);
+      zctx.fillText(card.rank, 0, 0);
+      zctx.restore();
+    } else {
+      traceSuit(zctx, card.suit, TEX_W / 2, TEX_H / 2, isJoker ? 124 : 118);
+      zctx.fillStyle = 'rgb(218, 218, 218)';
+      zctx.fill();
+
+      traceSuit(zctx, card.suit, TEX_W / 2, TEX_H / 2, isJoker ? 80 : 74);
+      zctx.fillStyle = 'rgb(252, 252, 252)';
+      zctx.fill();
+
+      if (isJoker) {
+        zctx.beginPath();
+        zctx.arc(TEX_W / 2, TEX_H / 2, 30, 0, Math.PI * 2);
+        zctx.fillStyle = 'rgb(150, 150, 150)';
+        zctx.fill();
+      }
     }
 
     // 四角点数与铭文采用浅平浮雕/平面蚀刻高度，确保大角度倾斜时文字始终锐利不变形
@@ -799,13 +905,116 @@
     return tex;
   }
 
-  function createRenderer(canvas, fragSrc, withTextures) {
-    const gl = canvas.getContext('webgl', {
-      alpha: false,
-      antialias: true,
-      powerPreference: 'default',
-      preserveDrawingBuffer: false
-    });
+  // 离屏生成精细卡背雕花纹饰与 SHYI.ME 极简暗纹徽标（R = 雕花与双边框，G = SHYI.ME 徽标）
+  function createBackOrnamentCanvas() {
+    const c = document.createElement('canvas');
+    c.width = TEX_W;
+    c.height = TEX_H;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#000';
+    ctx.fillRect(0, 0, TEX_W, TEX_H);
+
+    // 斜向防伪雕花细线底纹（裁切于内框内）
+    ctx.save();
+    traceRoundRect(ctx, 48, 48, TEX_W - 96, TEX_H - 96, 18);
+    ctx.clip();
+    ctx.strokeStyle = 'rgba(255, 0, 0, 0.24)';
+    ctx.lineWidth = 1.1;
+    const step = 18;
+    for (let d = -TEX_H; d < TEX_W + TEX_H; d += step) {
+      ctx.beginPath();
+      ctx.moveTo(d, 0);
+      ctx.lineTo(d + TEX_H * 0.72, TEX_H);
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.moveTo(d, TEX_H);
+      ctx.lineTo(d + TEX_H * 0.72, 0);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // 双层暗金/镭射雕花内边框
+    ctx.strokeStyle = 'rgba(255, 0, 0, 0.85)';
+    ctx.lineWidth = 2.6;
+    traceRoundRect(ctx, 36, 36, TEX_W - 72, TEX_H - 72, 22);
+    ctx.stroke();
+
+    ctx.strokeStyle = 'rgba(255, 0, 0, 0.62)';
+    ctx.lineWidth = 1.5;
+    traceRoundRect(ctx, 48, 48, TEX_W - 96, TEX_H - 96, 16);
+    ctx.stroke();
+
+    // 四角卷草对称装饰纹
+    const drawCornerFlourish = (cx, cy, sx, sy) => {
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.scale(sx, sy);
+      ctx.strokeStyle = 'rgba(255, 0, 0, 0.88)';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(0, 54);
+      ctx.quadraticCurveTo(0, 0, 54, 0);
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.moveTo(8, 36);
+      ctx.quadraticCurveTo(12, 12, 36, 8);
+      ctx.stroke();
+
+      ctx.fillStyle = 'rgba(255, 0, 0, 0.9)';
+      ctx.beginPath();
+      ctx.arc(16, 16, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    };
+    drawCornerFlourish(54, 54, 1, 1);
+    drawCornerFlourish(TEX_W - 54, 54, -1, 1);
+    drawCornerFlourish(54, TEX_H - 54, 1, -1);
+    drawCornerFlourish(TEX_W - 54, TEX_H - 54, -1, -1);
+
+    // 居中暗纹双环徽章框
+    ctx.save();
+    ctx.translate(TEX_W / 2, TEX_H / 2);
+    ctx.strokeStyle = 'rgba(255, 0, 0, 0.68)';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 128, 178, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([4, 7]);
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 140, 190, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
+
+    // 居中 SHYI.ME 极简暗纹徽标（写入 G 通道保持锐利金属反光）
+    ctx.save();
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.72)';
+    traceRoundRect(ctx, TEX_W / 2 - 92, TEX_H / 2 - 22, 184, 44, 22);
+    ctx.fill();
+
+    ctx.strokeStyle = 'rgba(255, 0, 0, 0.8)';
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+
+    ctx.fillStyle = 'rgb(0, 255, 0)';
+    ctx.font = '700 22px "Space Mono", ui-monospace, monospace';
+    ctx.fillText('SHYI.ME', TEX_W / 2, TEX_H / 2 + 1);
+
+    ctx.font = '600 13px "Space Mono", ui-monospace, monospace';
+    ctx.fillText('✦  HOLO ARCHIVE  ✦', TEX_W / 2, TEX_H / 2 + 150);
+    ctx.fillText('✦  EST. 2026  ✦', TEX_W / 2, TEX_H / 2 - 150);
+    ctx.restore();
+
+    return c;
+  }
+
+  function createRenderer(canvas, fragSrc, mode) {
+    const gl = canvas.getContext('webgl2', { alpha: false, antialias: true, preserveDrawingBuffer: false })
+      || canvas.getContext('webgl', { alpha: false, antialias: true, preserveDrawingBuffer: false });
     if (!gl) return null;
 
     const program = createProgram(gl, COMMON_VERT, fragSrc);
@@ -821,19 +1030,29 @@
       uTilt: gl.getUniformLocation(program, 'uTilt'),
       uFoilMode: gl.getUniformLocation(program, 'uFoilMode'),
       uTime: gl.getUniformLocation(program, 'uTime'),
+      uMusicPulse: gl.getUniformLocation(program, 'uMusicPulse'),
       uTexelSize: gl.getUniformLocation(program, 'uTexelSize'),
       uDiffuse: gl.getUniformLocation(program, 'uDiffuse'),
-      uDepth: gl.getUniformLocation(program, 'uDepth')
+      uDepth: gl.getUniformLocation(program, 'uDepth'),
+      uBackArt: gl.getUniformLocation(program, 'uBackArt')
     };
 
     let diffuseTex = null;
     let depthTex = null;
-    if (withTextures) {
+    let backArtTex = null;
+    if (mode === 'front') {
       diffuseTex = createTexture(gl);
       depthTex = createTexture(gl);
       gl.uniform1i(uniforms.uDiffuse, 0);
       gl.uniform1i(uniforms.uDepth, 1);
       gl.uniform2f(uniforms.uTexelSize, 1 / TEX_W, 1 / TEX_H);
+    } else if (mode === 'back') {
+      backArtTex = createTexture(gl);
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, backArtTex);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, createBackOrnamentCanvas());
+      gl.uniform1i(uniforms.uBackArt, 0);
     }
 
     return {
@@ -842,7 +1061,7 @@
       program,
       uniforms,
       uploadAssets(assets) {
-        if (!withTextures) return;
+        if (mode !== 'front') return;
         gl.useProgram(program);
         gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
         gl.activeTexture(gl.TEXTURE0);
@@ -863,20 +1082,44 @@
           gl.viewport(0, 0, w, h);
         }
       },
-      draw(tiltX, tiltY, foilMode, timeSec) {
+      draw(tiltX, tiltY, foilMode, timeSec, musicPulse = 0) {
         gl.useProgram(program);
         gl.uniform2f(uniforms.uTilt, tiltX, tiltY);
         gl.uniform1f(uniforms.uFoilMode, foilMode);
         if (uniforms.uTime) gl.uniform1f(uniforms.uTime, timeSec);
+        if (uniforms.uMusicPulse) gl.uniform1f(uniforms.uMusicPulse, musicPulse);
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       },
       dispose() {
         if (diffuseTex) gl.deleteTexture(diffuseTex);
         if (depthTex) gl.deleteTexture(depthTex);
+        if (backArtTex) gl.deleteTexture(backArtTex);
         gl.deleteBuffer(quad);
         gl.deleteProgram(program);
       }
     };
+  }
+
+  // ==================== 本地图鉴收集进度（localStorage） ====================
+
+  const COLLECTED_KEY = 'shyi_holo_collected_v1';
+  function loadCollectedSet() {
+    try {
+      const raw = localStorage.getItem(COLLECTED_KEY);
+      if (!raw) return new Set();
+      const arr = JSON.parse(raw);
+      return new Set(Array.isArray(arr) ? arr.filter((id) => typeof id === 'string') : []);
+    } catch {
+      return new Set();
+    }
+  }
+
+  function saveCollectedSet(set) {
+    try {
+      localStorage.setItem(COLLECTED_KEY, JSON.stringify(Array.from(set)));
+    } catch {
+      // Ignore quota / privacy mode errors
+    }
   }
 
   // ==================== DOM 搭建与交互控制器 ====================
@@ -884,51 +1127,51 @@
   function mountHoloDeck() {
     if (document.getElementById('holo-deck-root')) return;
 
-    const root = document.createElement('div');
-    root.id = 'holo-deck-root';
-    root.className = 'holo-deck-root';
+    const collected = loadCollectedSet();
+    const toolbox = window.SHYI_TOOLBOX;
 
     const foilButtonsHtml = FOIL_ORDER.map((id) => {
       const f = DATA.foils[id] || { id, label: id };
       return `<button type="button" class="holo-deck-foil-btn" data-foil="${f.id}">${f.label}</button>`;
     }).join('');
 
-    root.innerHTML = `
-      <aside class="holo-deck-dock" id="holo-deck-dock" aria-label="全息扑克牌堆">
-        <button
-          type="button"
-          class="holo-deck-ear"
-          id="holo-deck-ear"
-          aria-expanded="false"
-          aria-controls="holo-deck-drawer"
-          aria-label="展开或收起炫彩扑克牌堆"
-          data-cursor-type="TIP"
-          data-cursor-tip="炫彩扑克"
-        >
-          <svg class="holo-deck-ear-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <rect x="6" y="4" width="12" height="16" rx="2.2" transform="rotate(-7 12 12)"></rect>
-            <path d="M12.5 8.8l2 3.1-2 3.1-2-3.1z" fill="currentColor" stroke="none" opacity="0.85"></path>
-          </svg>
-        </button>
-        <div class="holo-deck-drawer" id="holo-deck-drawer" aria-hidden="true">
-          <div class="holo-deck-drawer-header">
-            <span class="holo-deck-drawer-title">炫彩牌堆</span>
-            <span class="holo-deck-drawer-count">${DATA.cards.length} 张</span>
-          </div>
-          <button type="button" class="holo-deck-stack-btn" id="holo-deck-stack-btn" aria-label="随机抽取一张扑克牌">
-            <span class="holo-deck-mini-card holo-deck-mini-card--1" aria-hidden="true"></span>
-            <span class="holo-deck-mini-card holo-deck-mini-card--2" aria-hidden="true"></span>
-            <span class="holo-deck-mini-card holo-deck-mini-card--3" aria-hidden="true">
-              <span class="holo-deck-mini-emblem">✦</span>
-            </span>
-          </button>
-          <button type="button" class="holo-deck-draw-btn" id="holo-deck-draw-btn">随机抽一张</button>
-          <div class="holo-deck-draw-hint">点击牌堆开启 3D 全息观览</div>
+    const panelInnerHtml = `
+      <div class="holo-deck-panel">
+        <div class="holo-deck-panel-head">
+          <span class="holo-deck-panel-sub">双面全息 · 3D 浮雕</span>
+          <span class="holo-deck-collection-badge" id="holo-deck-drawer-progress">已收集 ${collected.size}/${DATA.cards.length}</span>
         </div>
-      </aside>
+        <button type="button" class="holo-deck-stack-btn" id="holo-deck-stack-btn" aria-label="随机抽取一张扑克牌">
+          <span class="holo-deck-mini-card holo-deck-mini-card--1" aria-hidden="true"></span>
+          <span class="holo-deck-mini-card holo-deck-mini-card--2" aria-hidden="true"></span>
+          <span class="holo-deck-mini-card holo-deck-mini-card--3" aria-hidden="true">
+            <span class="holo-deck-mini-emblem">✦</span>
+            <span class="holo-deck-mini-mark">SHYI.ME</span>
+          </span>
+        </button>
+        <button type="button" class="holo-deck-draw-btn" id="holo-deck-draw-btn">随机抽一张</button>
+        <div class="holo-deck-draw-hint">点击牌堆开启 3D 全息观览</div>
+      </div>
+    `;
 
+    if (toolbox) {
+      toolbox.registerTab({
+        id: 'deck',
+        label: '炫彩牌堆',
+        order: 10,
+        mount(panelEl) {
+          panelEl.innerHTML = panelInnerHtml;
+        }
+      });
+    }
+
+    const root = document.createElement('div');
+    root.id = 'holo-deck-root';
+    root.className = 'holo-deck-root';
+    root.innerHTML = `
       <div class="holo-deck-modal" id="holo-deck-modal" role="dialog" aria-modal="true" aria-labelledby="holo-deck-card-title" data-foil="prism" aria-hidden="true">
         <div class="holo-deck-ambient-glow" aria-hidden="true"></div>
+        <span class="holo-deck-collection-badge holo-deck-modal-top-badge" id="holo-deck-modal-progress">已收集 ${collected.size}/${DATA.cards.length}</span>
         <button type="button" class="holo-deck-close" id="holo-deck-close" aria-label="关闭观览">&times;</button>
         <div class="holo-deck-stage" id="holo-deck-stage">
           <div class="holo-deck-card-entry" id="holo-deck-card-entry">
@@ -962,11 +1205,10 @@
 
     document.body.appendChild(root);
 
-    const dock = document.getElementById('holo-deck-dock');
-    const earBtn = document.getElementById('holo-deck-ear');
-    const drawer = document.getElementById('holo-deck-drawer');
     const stackBtn = document.getElementById('holo-deck-stack-btn');
     const drawBtn = document.getElementById('holo-deck-draw-btn');
+    const drawerProgressEl = document.getElementById('holo-deck-drawer-progress');
+    const modalProgressEl = document.getElementById('holo-deck-modal-progress');
     const modal = document.getElementById('holo-deck-modal');
     const closeBtn = document.getElementById('holo-deck-close');
     const stage = document.getElementById('holo-deck-stage');
@@ -983,29 +1225,16 @@
     const redrawBtn = document.getElementById('holo-deck-redraw-btn');
     const foilButtons = Array.from(root.querySelectorAll('.holo-deck-foil-btn'));
 
-    // 与左下角音乐播放器保持避让同步
-    function syncMusicPlayerOffset() {
-      const mp = document.getElementById('music-player');
-      const playerOpen = mp && !mp.classList.contains('player-hidden');
-      dock.classList.toggle('is-player-open', Boolean(playerOpen));
-    }
-    syncMusicPlayerOffset();
-    const mpEl = document.getElementById('music-player');
-    if (mpEl && typeof MutationObserver !== 'undefined') {
-      const mo = new MutationObserver(syncMusicPlayerOffset);
-      mo.observe(mpEl, { attributes: true, attributeFilter: ['class'] });
-    } else {
-      window.addEventListener('load', () => {
-        syncMusicPlayerOffset();
-        const lateMp = document.getElementById('music-player');
-        if (lateMp && typeof MutationObserver !== 'undefined') {
-          new MutationObserver(syncMusicPlayerOffset).observe(lateMp, {
-            attributes: true,
-            attributeFilter: ['class']
-          });
-        }
+    function updateCollectionBadges() {
+      const text = `已收集 ${collected.size}/${DATA.cards.length}`;
+      const done = collected.size >= DATA.cards.length;
+      [drawerProgressEl, modalProgressEl].forEach((el) => {
+        if (!el) return;
+        el.textContent = text;
+        el.classList.toggle('is-complete', done);
       });
     }
+    updateCollectionBadges();
 
     // WebGL 初始化（懒建于首次打开弹窗，支持自动降级）
     let frontRenderer = null;
@@ -1018,8 +1247,8 @@
       if (glInitialized) return;
       glInitialized = true;
       try {
-        frontRenderer = createRenderer(frontCanvas, FRONT_FRAG, true);
-        backRenderer = createRenderer(backCanvas, BACK_FRAG, false);
+        frontRenderer = createRenderer(frontCanvas, FRONT_FRAG, 'front');
+        backRenderer = createRenderer(backCanvas, BACK_FRAG, 'back');
         if (!frontRenderer || !backRenderer) {
           throw new Error('WebGL unavailable');
         }
@@ -1045,7 +1274,6 @@
 
     // ==================== 状态与物理变量 ====================
 
-    let drawerOpen = false;
     let modalOpen = false;
     let currentCard = null;
     let currentFoil = 'prism';
@@ -1111,6 +1339,11 @@
 
     async function applyCard(card, startBackFirst = false) {
       currentCard = card;
+      if (card?.id && !collected.has(card.id)) {
+        collected.add(card.id);
+        saveCollectedSet(collected);
+        updateCollectionBadges();
+      }
       cardNumEl.textContent = card.number || '—';
       cardTitleEl.textContent = card.title || `${card.suit} ${card.rank}`;
       setFoil(card.foil || 'prism');
@@ -1142,27 +1375,6 @@
         }
       }
     }
-
-    function setDrawerOpen(open) {
-      drawerOpen = Boolean(open);
-      dock.classList.toggle('is-open', drawerOpen);
-      earBtn.setAttribute('aria-expanded', String(drawerOpen));
-      drawer.setAttribute('aria-hidden', String(!drawerOpen));
-      if (drawerOpen) {
-        earBtn.removeAttribute('data-cursor-tip');
-        earBtn.removeAttribute('data-cursor-type');
-        document.dispatchEvent(new CustomEvent('shyi:right-drawer-open', { detail: { source: 'deck' } }));
-      } else {
-        earBtn.setAttribute('data-cursor-type', 'TIP');
-        earBtn.setAttribute('data-cursor-tip', '炫彩扑克');
-      }
-    }
-
-    document.addEventListener('shyi:right-drawer-open', (e) => {
-      if (e.detail && e.detail.source !== 'deck' && drawerOpen) {
-        setDrawerOpen(false);
-      }
-    });
 
     function syncCanvasSize() {
       if (useFallback || !frontRenderer || !backRenderer) return;
@@ -1260,12 +1472,13 @@
       } else if (frontRenderer && backRenderer) {
         const facingFront = Math.cos(flipRad) >= -0.08;
         const facingBack = Math.cos(flipRad) <= 0.08;
+        const musicPulse = toolbox ? toolbox.getMusicPulse(elapsed).pulse : 0;
         // 仅绘制当前可见面，节省一半片元着色器开销
         if (facingFront) {
-          frontRenderer.draw(effectiveTiltX, normTiltY, foilIdx, elapsed);
+          frontRenderer.draw(effectiveTiltX, normTiltY, foilIdx, elapsed, musicPulse);
         }
         if (facingBack) {
-          backRenderer.draw(-effectiveTiltX, normTiltY, foilIdx, elapsed);
+          backRenderer.draw(-effectiveTiltX, normTiltY, foilIdx, elapsed, musicPulse);
         }
       }
 
@@ -1274,7 +1487,7 @@
 
     function openModal() {
       initWebGLIfNeeded();
-      setDrawerOpen(false);
+      if (toolbox) toolbox.close();
       modalOpen = true;
       modal.classList.add('is-open');
       modal.setAttribute('aria-hidden', 'false');
@@ -1299,7 +1512,7 @@
       modal.classList.remove('is-open');
       modal.setAttribute('aria-hidden', 'true');
       stopLoop();
-      earBtn.focus({ preventScroll: true });
+      if (toolbox) toolbox.focusEar();
     }
 
     function flipCard() {
@@ -1323,33 +1536,43 @@
 
     // ==================== 事件绑定 ====================
 
-    earBtn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      setDrawerOpen(!drawerOpen);
-    });
+    if (stackBtn) {
+      stackBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        openModal();
+      });
+    }
 
-    stackBtn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      openModal();
-    });
-
-    drawBtn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      openModal();
-    });
-
-    // 点击页面空白处收回抽屉
-    document.addEventListener('click', (e) => {
-      if (!drawerOpen) return;
-      if (e.target instanceof Node && !dock.contains(e.target)) {
-        setDrawerOpen(false);
-      }
-    });
+    if (drawBtn) {
+      drawBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        openModal();
+      });
+    }
 
     closeBtn.addEventListener('click', closeModal);
 
+    // 仅当按下起点就在遮罩空白处时才允许关闭弹窗（彻底修复拖拽甩牌到边缘松手误退回主页）
+    let backdropPointerDown = false;
+    let suppressBackdropClickUntil = 0;
+
+    modal.addEventListener('pointerdown', (e) => {
+      backdropPointerDown = e.target === modal;
+    });
+
     modal.addEventListener('click', (e) => {
-      if (e.target === modal) closeModal();
+      if (e.target !== modal) {
+        backdropPointerDown = false;
+        return;
+      }
+      if (performance.now() < suppressBackdropClickUntil) {
+        backdropPointerDown = false;
+        return;
+      }
+      if (backdropPointerDown) {
+        backdropPointerDown = false;
+        closeModal();
+      }
     });
 
     flipBtn.addEventListener('click', flipCard);
@@ -1377,9 +1600,13 @@
       hoveringCard = false;
     });
 
-    // 拖拽甩动翻转 & 点击翻转（兼容桌面鼠标与移动端 Touch Pointer Events）
-    cardEl.addEventListener('pointerdown', (e) => {
+    // 拖拽甩动翻转 & 点击翻转（绑定在 stage + window 追踪，大幅提升鼠标翻转手感且永不误关弹窗）
+    const DEG_PER_PX = 0.95;
+
+    function handleStagePointerDown(e) {
       if (!modalOpen || e.button === 2) return;
+      e.preventDefault();
+      backdropPointerDown = false;
       pointerDragging = true;
       pointerMoved = false;
       pointerId = e.pointerId;
@@ -1390,44 +1617,44 @@
       spring.dragOffset = 0;
       spring.flipVel = 0;
       try {
-        cardEl.setPointerCapture(pointerId);
+        stage.setPointerCapture(pointerId);
       } catch {
         // Ignore capture failure
       }
-    });
+    }
 
-    cardEl.addEventListener('pointermove', (e) => {
+    function handleStagePointerMove(e) {
       if (!pointerDragging || e.pointerId !== pointerId) return;
       const totalDx = e.clientX - dragStartX;
-      if (Math.abs(totalDx) > 7) pointerMoved = true;
+      if (Math.abs(totalDx) > 8) pointerMoved = true;
 
       const now = performance.now();
       const dtSec = Math.max(0.004, (now - lastDragTime) / 1000);
       const stepDx = e.clientX - lastDragX;
-      const instVel = (stepDx * 0.55) / dtSec;
-      dragVelocityDeg = dragVelocityDeg * 0.55 + instVel * 0.45;
+      const instVel = (stepDx * DEG_PER_PX) / dtSec;
+      dragVelocityDeg = dragVelocityDeg * 0.45 + instVel * 0.55;
       lastDragX = e.clientX;
       lastDragTime = now;
 
-      spring.dragOffset = totalDx * 0.55;
-      // 拖拽时略微压平 pitch，手感更稳
+      spring.dragOffset = totalDx * DEG_PER_PX;
       const rect = stage.getBoundingClientRect();
       const ny = ((e.clientY - rect.top) / rect.height) * 2 - 1;
       spring.targetPitch = Math.max(-1, Math.min(1, -ny)) * 10;
-    });
+    }
 
     function endDrag(e) {
       if (!pointerDragging || (e.pointerId !== undefined && e.pointerId !== pointerId)) return;
       pointerDragging = false;
+      suppressBackdropClickUntil = performance.now() + 340;
+      backdropPointerDown = false;
       try {
-        cardEl.releasePointerCapture(pointerId);
+        stage.releasePointerCapture(pointerId);
       } catch {
         // Ignore
       }
       pointerId = null;
 
       if (!pointerMoved) {
-        // 单击翻转 180°
         spring.dragOffset = 0;
         flipCard();
         return;
@@ -1436,27 +1663,26 @@
       const dragged = spring.dragOffset;
       spring.currentFlip = spring.flipBase + dragged;
       spring.dragOffset = 0;
-      spring.flipVel = Math.max(-950, Math.min(950, dragVelocityDeg));
+      spring.flipVel = Math.max(-1050, Math.min(1050, dragVelocityDeg));
 
-      // 快速甩动或拖过 75° 即顺滑翻转 180°，否则弹性回正
-      if (Math.abs(dragged) >= 75 || Math.abs(dragVelocityDeg) >= 340) {
+      // 轻拖过 45° 或顺手一甩（≥200°/s）即可丝滑翻转 180°
+      if (Math.abs(dragged) >= 45 || Math.abs(dragVelocityDeg) >= 200) {
         const dir = dragged !== 0 ? Math.sign(dragged) : Math.sign(dragVelocityDeg);
         spring.flipBase += dir * 180;
         updateSideLabel();
       }
     }
 
-    cardEl.addEventListener('pointerup', endDrag);
-    cardEl.addEventListener('pointercancel', endDrag);
+    stage.addEventListener('pointerdown', handleStagePointerDown);
+    window.addEventListener('pointermove', handleStagePointerMove, { passive: true });
+    window.addEventListener('pointerup', endDrag);
+    window.addEventListener('pointercancel', endDrag);
 
     // 键盘捕获监听（阻止 Space 误触背景音乐播放/暂停）
     document.addEventListener(
       'keydown',
       (e) => {
-        if (!modalOpen) {
-          if (e.key === 'Escape' && drawerOpen) setDrawerOpen(false);
-          return;
-        }
+        if (!modalOpen) return;
         if (e.key === 'Escape') {
           e.preventDefault();
           e.stopPropagation();
