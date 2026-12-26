@@ -296,7 +296,12 @@
 }
 
 #music-player #audio-player {
-  display: none;
+  position: absolute;
+  width: 0;
+  height: 0;
+  opacity: 0;
+  pointer-events: none;
+  overflow: hidden;
 }
 
 #music-player .player-body.is-video #audio-player {

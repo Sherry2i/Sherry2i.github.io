@@ -7,7 +7,7 @@
     root.innerHTML = `
       <div id="music-player" class="player-hidden">
         <div class="player-body">
-          <audio id="audio-player" crossorigin="anonymous" preload="metadata"></audio>
+          <audio id="audio-player" crossorigin="anonymous" preload="auto"></audio>
           <div class="player-bg-wrapper">
             <div id="player-album-bg"></div>
           </div>
@@ -295,6 +295,7 @@
     let animationFrameId = null;
     let cachedGradient = null;
     let cachedGradKey = '';
+    let loadRequestToken = 0;
 
     function applyTheme(themeName) {
       const resolvedName = playerConfig.themes[themeName] ? themeName : playerConfig.defaultTheme;
@@ -1064,22 +1065,24 @@
         player.dom.albumBg.style.backgroundImage = initialArt ? `url(${initialArt})` : '';
       }
 
-      if (!initialArt) {
-        resolveEmbeddedCover(trackToLoad, true);
-      }
-
       if (player.dom.timelineSlider) player.dom.timelineSlider.value = 0;
       if (player.dom.currentTimeEl) player.dom.currentTimeEl.textContent = '0:00';
       if (player.dom.totalDurationEl) player.dom.totalDurationEl.textContent = '0:00';
-      if (player.audio.src !== trackToLoad.url) player.audio.src = trackToLoad.url;
+
+      const requestToken = ++loadRequestToken;
+      const srcChanged = player.audio.getAttribute('src') !== trackToLoad.url;
+      if (srcChanged) {
+        player.audio.pause();
+        player.audio.src = trackToLoad.url;
+      } else if (shouldPlay && player.audio.ended) {
+        player.audio.currentTime = 0;
+      }
 
       player.dom.playerBody?.classList.toggle('is-video', trackToLoad.url.toLowerCase().endsWith('.mp4'));
 
       if (player.dom.player.classList.contains('player-hidden') && shouldPlay) {
         showSongToast(trackToLoad);
       }
-
-      player.audio.load();
 
       if (playerConfig.enableSpeedControl && player.dom.speedBtn) {
         const speedVal = parseFloat(player.dom.speedBtn.textContent);
@@ -1092,10 +1095,30 @@
       updateLikeBtn();
 
       if (shouldPlay) {
-        if (player.audioContext && player.audioContext.state === 'suspended') {
-          player.audioContext.resume();
+        if (srcChanged || player.audio.readyState < 3) {
+          player.dom.player?.classList.add('buffering');
         }
-        player.audio.play().catch((e) => console.log('Playback was prevented:', e.message));
+        if (player.audioContext && player.audioContext.state === 'suspended') {
+          player.audioContext.resume().catch(() => {});
+        }
+        player.audio.play().catch((e) => {
+          if (requestToken !== loadRequestToken) return;
+          if (e && e.name === 'AbortError') return;
+          player.dom.player?.classList.remove('buffering');
+          console.log('Playback was prevented:', e.message);
+          if (e && e.name === 'NotSupportedError') {
+            showToast('播放失败', `浏览器不支持当前音频格式: ${trackToLoad.title}`);
+          }
+        });
+      } else {
+        player.dom.player?.classList.remove('buffering');
+      }
+
+      if (!initialArt) {
+        // Let audio stream start first on slow/mobile networks before fetching embedded cover bytes.
+        setTimeout(() => {
+          if (requestToken === loadRequestToken) resolveEmbeddedCover(trackToLoad, true);
+        }, shouldPlay ? 300 : 0);
       }
 
       updateMediaSession(trackToLoad);
@@ -1257,6 +1280,7 @@
 
     player.audio.addEventListener('pause', () => {
       player.isPlaying = false;
+      player.dom.player?.classList.remove('buffering');
       if (animationFrameId) {
         cancelAnimationFrame(animationFrameId);
         animationFrameId = null;
@@ -1274,6 +1298,30 @@
     player.audio.addEventListener('waiting', () => player.dom.player?.classList.add('buffering'));
     player.audio.addEventListener('playing', () => player.dom.player?.classList.remove('buffering'));
     player.audio.addEventListener('canplay', () => player.dom.player?.classList.remove('buffering'));
+    player.audio.addEventListener('error', () => {
+      player.dom.player?.classList.remove('buffering');
+      player.isPlaying = false;
+      if (animationFrameId) {
+        cancelAnimationFrame(animationFrameId);
+        animationFrameId = null;
+      }
+      if (player.dom.playPauseBtn) {
+        player.dom.playPauseBtn.innerHTML = '<i class="fas fa-play"></i>';
+        player.dom.playPauseBtn.setAttribute('aria-pressed', 'false');
+      }
+      player.dom.toggleBtn?.classList.remove('is-playing');
+      const errCode = player.audio.error?.code;
+      const errLabels = {
+        1: '加载被中止',
+        2: '网络错误',
+        3: '音频解码失败',
+        4: '不支持的音频格式或链接失效'
+      };
+      const track = player.playlist[player.currentTrack];
+      const reason = errLabels[errCode] || '未知错误';
+      console.error('Audio playback error:', errCode, player.audio.error?.message, track?.url);
+      showToast('播放失败', `${reason}${track ? ` · ${track.title}` : ''}`);
+    });
 
     player.dom.nextBtn?.addEventListener('click', playNext);
     player.dom.prevBtn?.addEventListener('click', playPrevious);
@@ -1300,11 +1348,13 @@
       }
     });
 
-    player.audio.addEventListener('loadedmetadata', () => {
-      if (player.dom.totalDurationEl) {
+    const syncDurationDisplay = () => {
+      if (player.dom.totalDurationEl && Number.isFinite(player.audio.duration)) {
         player.dom.totalDurationEl.textContent = formatTime(player.audio.duration);
       }
-    });
+    };
+    player.audio.addEventListener('loadedmetadata', syncDurationDisplay);
+    player.audio.addEventListener('durationchange', syncDurationDisplay);
 
     let isDraggingSlider = false;
     player.audio.addEventListener('timeupdate', () => {
